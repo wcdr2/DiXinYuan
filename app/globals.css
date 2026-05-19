@@ -200,10 +200,15 @@ button {
 .language-switcher {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: 8px;
 }
 
 .language-pill {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  word-break: keep-all;
   padding: 7px 10px;
   border-radius: 999px;
   color: rgba(255, 255, 255, 0.92);
