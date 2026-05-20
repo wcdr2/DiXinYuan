@@ -88,6 +88,7 @@ interface EchartsKgNode {
   y: number;
   symbolSize: number;
   draggable: boolean;
+  fixed?: boolean;
   entityId?: string;
   kgKind: ForceNodeKind;
   kgLayer?: GraphElementClass;
@@ -130,6 +131,7 @@ interface EchartsKgGraph {
   links: EchartsKgLink[];
   categories: Array<{ name: string; itemStyle: { color: string } }>;
   counts: Record<GraphElementClass, number>;
+  visibleLayerCount: number;
 }
 
 const elementOrder: GraphElementClass[] = ["subject", "goal", "content", "activity", "evaluation"];
@@ -496,6 +498,24 @@ function buildForceGraph(
   return { nodes, edges };
 }
 
+function getSingleLayerGraphPosition(node: ForceRenderNode, index: number, total: number) {
+  if (node.kind === "center") {
+    return { x: forceCanvas.width / 2, y: 345 };
+  }
+  if (node.kind === "hub") {
+    return { x: forceCanvas.width / 2, y: 225 };
+  }
+
+  const count = Math.max(total, 1);
+  const angle = -Math.PI / 2 + (index / count) * Math.PI * 2;
+  const horizontalRadius = count <= 12 ? 170 : 260;
+  const verticalRadius = count <= 12 ? 70 : 125;
+  return {
+    x: forceCanvas.width / 2 + Math.cos(angle) * horizontalRadius,
+    y: 225 + Math.sin(angle) * verticalRadius,
+  };
+}
+
 function buildEchartsGraph(
   groups: LayerGroup[],
   cityCenter: GraphEntity | null,
@@ -518,23 +538,34 @@ function buildEchartsGraph(
   const counts = Object.fromEntries(
     elementOrder.map((layer) => [layer, visibleLayers.has(layer) ? groups.find((group) => group.layer === layer)?.nodes.length ?? 0 : 0]),
   ) as Record<GraphElementClass, number>;
+  const singleLayer = visibleLayers.size === 1 ? [...visibleLayers][0] : null;
+  const singleLayerEntities = singleLayer
+    ? snapshot.nodes.filter((node) => node.kind === "entity" && node.layer === singleLayer)
+    : [];
+  const singleLayerIndex = new Map(singleLayerEntities.map((node, index) => [node.id, index]));
 
   return {
     categories,
     counts,
+    visibleLayerCount: visibleLayers.size,
     nodes: snapshot.nodes.map((node) => {
       const color = node.kind === "center" ? echartsCategoryColor.center : echartsCategoryColor[node.layer ?? "content"];
       const isHub = node.kind === "hub";
       const isCenter = node.kind === "center";
       const labelText = isCenter || isHub ? node.fullName : shortLabel(node.fullName, 11);
+      const symbolSize = isCenter ? 70 : isHub ? 48 : 22;
+      const singleLayerPosition = singleLayer
+        ? getSingleLayerGraphPosition(node, singleLayerIndex.get(node.id) ?? 0, singleLayerEntities.length)
+        : null;
       return {
         id: node.id,
         name: node.fullName,
         category: isCenter ? echartsCategoryIndex.center : echartsCategoryIndex[node.layer ?? "content"],
-        x: node.x,
-        y: node.y,
-        symbolSize: isCenter ? 70 : isHub ? 48 : 22,
+        x: singleLayerPosition?.x ?? node.x,
+        y: singleLayerPosition?.y ?? node.y,
+        symbolSize,
         draggable: true,
+        fixed: Boolean(singleLayer),
         entityId: node.entity?.id,
         kgKind: node.kind,
         kgLayer: node.layer,
@@ -575,6 +606,7 @@ function buildEchartsGraph(
 }
 
 function getEchartsOption(graph: EchartsKgGraph, selectedId: string, locale: Locale): EChartsOption {
+  const isSingleLayerGraph = graph.visibleLayerCount === 1;
   return {
     animationDuration: 450,
     animationEasingUpdate: "quinticOut",
@@ -599,7 +631,7 @@ function getEchartsOption(graph: EchartsKgGraph, selectedId: string, locale: Loc
     series: [
       {
         type: "graph",
-        layout: "force",
+        layout: isSingleLayerGraph ? "none" : "force",
         data: graph.nodes.map((node) => ({
           ...node,
           itemStyle: {
@@ -612,7 +644,7 @@ function getEchartsOption(graph: EchartsKgGraph, selectedId: string, locale: Loc
         categories: graph.categories,
         roam: true,
         draggable: true,
-        zoom: 0.94,
+        zoom: isSingleLayerGraph ? 0.92 : 0.94,
         left: 20,
         right: 20,
         top: 22,
@@ -635,10 +667,10 @@ function getEchartsOption(graph: EchartsKgGraph, selectedId: string, locale: Loc
         },
         force: {
           initLayout: "none",
-          repulsion: 360,
-          gravity: 0.045,
-          edgeLength: [70, 145],
-          friction: 0.72,
+          repulsion: isSingleLayerGraph ? 980 : 360,
+          gravity: isSingleLayerGraph ? 0.008 : 0.045,
+          edgeLength: isSingleLayerGraph ? [165, 260] : [70, 145],
+          friction: isSingleLayerGraph ? 0.88 : 0.72,
           layoutAnimation: true,
         },
       },

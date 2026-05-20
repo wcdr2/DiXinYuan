@@ -10,9 +10,17 @@ interface SiteShellProps {
   children: ReactNode;
 }
 
+interface NavItem {
+  label: string;
+  href: string;
+  external?: boolean;
+}
+
+const AI_KNOWLEDGE_BASE_URL = "https://www.baidu.com";
+
 export function SiteShell({ locale, children }: SiteShellProps) {
   const dict = getDictionary(locale);
-  const navItems = [
+  const internalNavItems: NavItem[] = [
     { label: dict.nav.home, href: withLocale(locale) },
     { label: dict.nav.news, href: withLocale(locale, "/news") },
     { label: dict.nav.wordCloud, href: withLocale(locale, "/word-cloud") },
@@ -20,6 +28,11 @@ export function SiteShell({ locale, children }: SiteShellProps) {
     { label: dict.nav.graph, href: withLocale(locale, "/knowledge-graph") },
     { label: dict.nav.sources, href: withLocale(locale, "/sources") },
     { label: dict.nav.about, href: withLocale(locale, "/about") },
+  ];
+  const headerNavItems: NavItem[] = [
+    ...internalNavItems.slice(0, 5),
+    { label: dict.nav.aiKnowledgeBase, href: AI_KNOWLEDGE_BASE_URL, external: true },
+    ...internalNavItems.slice(5),
   ];
 
   return (
@@ -55,11 +68,17 @@ export function SiteShell({ locale, children }: SiteShellProps) {
             </span>
           </Link>
           <nav className="site-nav" aria-label="Primary">
-            {navItems.map((item) => (
-              <Link key={item.href} href={item.href} className="site-nav__link">
-                {item.label}
-              </Link>
-            ))}
+            {headerNavItems.map((item) =>
+              item.external ? (
+                <a key={item.href} href={item.href} className="site-nav__link" target="_blank" rel="noreferrer">
+                  {item.label}
+                </a>
+              ) : (
+                <Link key={item.href} href={item.href} className="site-nav__link">
+                  {item.label}
+                </Link>
+              ),
+            )}
           </nav>
         </div>
       </header>
@@ -71,7 +90,7 @@ export function SiteShell({ locale, children }: SiteShellProps) {
             <p className="footer-summary">{dict.footer.summary}</p>
           </div>
           <div className="footer-links">
-            {navItems.map((item) => (
+            {internalNavItems.map((item) => (
               <Link key={`footer-${item.href}`} href={item.href} className="text-link text-link--footer">
                 {item.label}
               </Link>

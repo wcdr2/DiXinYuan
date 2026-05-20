@@ -391,6 +391,17 @@ NewsMapper.selectCurrentArticleRows()
 - 图形视图保留拖拽节点、悬浮完整名称 tooltip、点击详情联动和右侧五类要素多选过滤；筛选后只保留城市中心、选中 Hub、选中类别实体及对应边。
 - Edge headless 验收脚本 `target/kg-edge-screenshots/edge-validate.cjs` 检查 ECharts SVG 容器、可见节点/边、tooltip、拖拽、筛选、无关系网络图入口、无控制台错误和文字图谱切换，截图输出到 `target/kg-edge-screenshots`。
 
+### 词云前端展示层
+- 词云数据由后端 `/api/v1/datasets/word-cloud` 或回退文件 `datasets/generated/word-cloud.json` 提供，前端不改变 `WordCloudItem` schema。
+- `app/[lang]/word-cloud/page.tsx` 将词云专页组织为 4 个纵向全屏章节：`综合热词`、`企业动态`、`技术进展`、`政策观察`。每个章节包含编号、标题、摘要和一个全屏词云舞台。
+- `components/word-cloud.tsx` 使用确定性径向布局，不再使用自由换行的标签流。第 1 个词固定居中并保持最大字号；后续词按权重进入内圈、中圈和外圈，字号逐级降低。
+- 词云组件保留 `locale`、`items`、`variant`、`mode`、`maxItems`、`showPrompt` props。`mode="insight"` 服务专页大舞台，当前专页传入 `maxItems={12}`；`mode="preview"` 服务首页分析视图，当前首页传入 `maxItems={14}`。
+- 字号计算会按中文、英文、空格和符号估算词项负载。长词优先缩小字号并允许两行内平衡换行，不使用省略号隐藏词项。
+- 桌面和移动端分别使用 CSS 变量坐标：`--word-x`、`--word-y`、`--word-x-sm`、`--word-y-sm`。移动端单独使用更稀疏的环形坐标和更低字号，避免小视口出现词与词遮挡。
+- 专页样式集中在 `app/globals.css` 的 `.cloud-page--fullscreen`、`.cloud-section`、`.word-cloud--insight`、`.cloud-section-nav` 和相关响应式规则。页面使用浅色冰蓝/青蓝科技背景、细网格、低透明地理/网络矢量纹理和底部固定板块切换导航。
+- 词项点击仍跳转到 `/{lang}/news?query=<term>`，由新闻列表页负责关键词筛选。
+- Edge headless 验收脚本 `scripts/word-cloud-edge-verify.cjs` 读取生产构建静态产物，输出 4 个专页截图、首页词云预览截图和 `edge-dom-report.json` 到 `artifacts/word-cloud-verification/redesign/final/`。DOM 检查覆盖章节顺序、底部导航、章节高度、背景亮度、标题不换行、中心词最大、词项零重叠和首页预览零重叠。
+
 ## 故障恢复
 
 ### 抓取失败

@@ -362,3 +362,47 @@ GET /api/v1/sources?page=0&size=20
   "size": 20
 }
 ```
+
+### 词云数据集
+
+```http
+GET /api/v1/datasets/word-cloud
+```
+
+该接口返回最近周期内按栏目聚合后的词云词项。前端会优先请求该接口；后端不可用或请求失败时，自动回退到 `datasets/generated/word-cloud.json`。
+
+当前前端消费方式：
+
+- `/zh/word-cloud` 和 `/en/word-cloud` 读取 `all`、`enterprise`、`technology`、`policy` 四组词项，按顺序渲染为 4 个全屏章节。
+- 首页分析视图使用同一数据集的综合热词预览，当前限制为 `14` 个词。
+- 词项点击跳转到新闻列表页：`/{lang}/news?query=<term>`。
+- 接口 schema 未因词云视觉重设计而改变。
+
+**响应示例：**
+
+```json
+[
+  {
+    "term": "gis",
+    "weight": 327,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 323
+  },
+  {
+    "term": "测绘",
+    "weight": 300,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 223
+  }
+]
+```
+
+**字段说明：**
+
+- `term`: 展示词项，也是跳转新闻搜索时使用的查询词。
+- `weight`: 词项权重，用于排序和视觉层级计算。
+- `category`: `all`、`enterprise`、`technology`、`policy` 之一。
+- `period`: 聚合周期，当前为 `30d`。
+- `articleCount`: 命中文章数量，前端作为辅助计数展示。

@@ -266,6 +266,38 @@ http://localhost:3000/zh/map
 http://localhost:3000/zh/knowledge-graph
 ```
 
+## 词云页面更新口径
+
+词云页 `/{lang}/word-cloud` 采用 4 个纵向全屏章节，顺序固定为：
+
+1. `综合热词`
+2. `企业动态`
+3. `技术进展`
+4. `政策观察`
+
+前端实现要点：
+
+- `components/word-cloud.tsx` 对外 props 保持兼容：`locale`、`items`、`variant`、`mode`、`maxItems`、`showPrompt`。
+- `mode="insight"` 用于词云专页，每屏最多展示 `12` 个词，中心词最大，外围词按权重逐级变小。
+- `mode="preview"` 用于首页分析视图，最多展示 `14` 个词，复用同一套确定性径向布局，但使用更紧凑的字号和点位。
+- 长词按字符负载自动降低字号，并允许两行内平衡换行；不使用省略号截断核心词项。
+- 专页采用浅色冰蓝科技背景、细网格和地理/网络矢量纹理；底部固定 4 个板块切换按钮，用户可直接跳转各章节。
+- 词项点击仍跳转到 `/{lang}/news?query=<term>`，后端接口和 `WordCloudItem` 数据结构不变。
+
+词云视觉与 DOM 验收使用 Edge headless：
+
+```powershell
+# 如果当前 shell 已能解析 playwright，可直接使用系统 Node。
+# 若使用 Codex 桌面内置运行时，可按下面方式设置 NODE_PATH。
+$node = 'C:\Users\苏文涛\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe'
+$base = 'C:\Users\苏文涛\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules'
+$pnpm = Join-Path $base '.pnpm\node_modules'
+$env:NODE_PATH = "$base;$pnpm"
+& $node 'scripts\word-cloud-edge-verify.cjs'
+```
+
+验收脚本会启动静态服务读取 `.next` 产物，检查桌面和移动端 4 个章节的标题顺序、底部导航、中心词最大、标题不换行、词项无重叠，并检查首页词云预览。截图和 DOM 报告输出到 `artifacts/word-cloud-verification/redesign/final/`。
+
 ## 知识图谱更新口径
 
 知识图谱页 `/{lang}/knowledge-graph` 采用 `广西总览 + 14 个设区市` 的结构。每个城市都覆盖 `主体、目标、内容、活动、评价` 五类要素，且实际图谱节点不少于 `80` 个。
