@@ -25,14 +25,15 @@ export function SiteShell({ locale, children }: SiteShellProps) {
     { label: dict.nav.news, href: withLocale(locale, "/news") },
     { label: dict.nav.wordCloud, href: withLocale(locale, "/word-cloud") },
     { label: dict.nav.map, href: withLocale(locale, "/map") },
+    { label: dict.nav.topicOne, href: withLocale(locale, "/topic-one") },
     { label: dict.nav.graph, href: withLocale(locale, "/knowledge-graph") },
     { label: dict.nav.sources, href: withLocale(locale, "/sources") },
     { label: dict.nav.about, href: withLocale(locale, "/about") },
   ];
   const headerNavItems: NavItem[] = [
-    ...internalNavItems.slice(0, 5),
+    ...internalNavItems.slice(0, 6),
     { label: dict.nav.aiKnowledgeBase, href: AI_KNOWLEDGE_BASE_URL, external: true },
-    ...internalNavItems.slice(5),
+    ...internalNavItems.slice(6),
   ];
 
   return (

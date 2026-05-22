@@ -263,8 +263,28 @@ http://localhost:3000/zh
 http://localhost:3000/en
 http://localhost:3000/zh/news
 http://localhost:3000/zh/map
+http://localhost:3000/zh/topic-one
 http://localhost:3000/zh/knowledge-graph
 ```
+
+## 课题一地图模块
+
+课题一页面路径为 `/{lang}/topic-one`，中文入口为 `/zh/topic-one`，英文入口为 `/en/topic-one`。该模块在站点导航栏下全屏展示 MapLibre 地图，并隐藏 footer 和 AI 浮窗，避免遮挡地图操作区域。
+
+地图模式通过左上角紧凑悬浮面板切换：
+
+- `2D 矢量图` 使用 `https://livablecitylab.hkust-gz.edu.cn/styles/OSM%20OpenMapTiles/style.json`。
+- `3D 地形图` 使用 `https://livablecitylab.hkust-gz.edu.cn/styles/demrender/style.json`。
+- 悬浮面板采用接近地图底色的浅色半透明背景，不使用黑色大面板，降低对地图内容的遮挡。
+
+前端实现要点：
+
+- 核心组件为 `components/topic-one-map.tsx`，页面入口为 `app/[lang]/topic-one/page.tsx`。
+- 地图只创建一个 MapLibre 实例，切换 2D/3D 时调用 `map.setStyle(...)`，不重新挂载页面。
+- 3D 初始视角对齐测试文件效果：`center: [113.5, 23.4]`、`zoom: 10`、`pitch: 45`、`bearing: -17.6`。
+- “地图已就绪”状态不依赖 `map.isStyleLoaded()`；远程 sprite 或图片 pending 时，只要触发 `load`、`styledata` 或首个 `render`，页面就切换为可交互状态。
+- 正常就绪后不显示状态胶囊；仅在加载、切换或错误时显示提示。
+- 详细维护说明见 [课题一地图模块](docs/TOPIC_ONE_MAP.md)。
 
 ## 词云页面更新口径
 
@@ -587,6 +607,7 @@ FROM cleanup_audit_log;
 
 - [API 文档](docs/API.md) - 详细的 API 接口说明
 - [架构文档](docs/ARCHITECTURE.md) - 系统架构和设计决策
+- [课题一地图模块](docs/TOPIC_ONE_MAP.md) - MapLibre 2D/3D 地图切换、就绪状态和目录结构
 - [数据库文档](docs/DATABASE.md) - 数据库架构和查询优化
 - [清理指南](docs/CLEANUP_GUIDE.md) - 新闻清理操作指南
 
