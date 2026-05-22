@@ -26,7 +26,7 @@ export class DeepSeekError extends Error {
 function getDeepSeekConfig() {
   const apiKey = process.env.DEEPSEEK_API_KEY?.trim() ?? "";
   const baseUrl = process.env.DEEPSEEK_BASE_URL?.trim() || "https://api.deepseek.com";
-  const model = process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
+  const model = process.env.DEEPSEEK_MODEL?.trim() || "deepseek-v4-pro";
 
   return {
     apiKey,

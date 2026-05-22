@@ -30,6 +30,11 @@ public class DatasetController {
     return datasetQueryService.latest("map");
   }
 
+  @GetMapping("/industry-chain")
+  public JsonNode industryChain() {
+    return datasetQueryService.latest("industry-chain");
+  }
+
   @GetMapping("/knowledge-graph")
   public JsonNode knowledgeGraph() {
     return datasetQueryService.latest("knowledge-graph");

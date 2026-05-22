@@ -76,8 +76,9 @@ export const dictionaries = {
       home: "首页",
       news: "新闻",
       wordCloud: "词云",
+      industryChain: "产业链",
       map: "地图",
-      topicOne: "课题一",
+      topicOne: "多模态数据",
       graph: "知识图谱",
       aiKnowledgeBase: "AI知识库",
       sources: "来源说明",
@@ -123,6 +124,8 @@ export const dictionaries = {
       cloudSummary: "基于最近 30 天已发布新闻提取关键词，支持按栏目查看并跳转至对应结果。",
       mapTitle: "广西地球信息产业专题地图",
       mapSummary: "以广西 14 个设区市为入口，联动新闻热度、关键词和图谱主体，形成城市级研究视图。",
+      industryChainTitle: "产业链趋势研判",
+      industryChainSummary: "基于新闻数据挖掘产业链各环节热度、增速、证据强度与风险机会，并通过 AI 生成趋势解释。",
       graphTitle: "广西地球信息产业发展知识图谱",
       graphSummary:
         "以广西 14 个设区市为主轴，围绕主体、目标、内容、活动、评价五类要素构建地球信息产业知识图谱，并用新闻证据与调研依据共同支撑结构化展示。",
@@ -155,6 +158,7 @@ export const dictionaries = {
       allGraph: "进入知识图谱",
       allCloud: "进入词云页面",
       allMap: "进入专题地图",
+      allIndustryChain: "进入产业链研判",
     },
     wordCloud: {
       all: "综合热词",
@@ -244,6 +248,7 @@ export const dictionaries = {
       home: "Home",
       news: "News",
       wordCloud: "Word Cloud",
+      industryChain: "Industry Chain",
       map: "Map",
       topicOne: "Topic One",
       graph: "Knowledge Graph",
@@ -292,6 +297,9 @@ export const dictionaries = {
       mapTitle: "Guangxi Thematic Geo-Industry Map",
       mapSummary:
         "The map organizes Guangxi's 14 prefecture-level cities into a city-level analytical view connected to news, keywords and graph entities.",
+      industryChainTitle: "Industry Chain Forecast",
+      industryChainSummary:
+        "News-mining indicators track chain heat, growth, evidence strength, risks and opportunities, then AI explains the trend outlook.",
       graphTitle: "Guangxi Geo-Information Industry Knowledge Graph",
       graphSummary:
         "The graph organizes Guangxi's 14 cities across subject, goal, content, activity and evaluation layers, backed by news evidence and research notes.",
@@ -324,6 +332,7 @@ export const dictionaries = {
       allGraph: "Open graph",
       allCloud: "Open word cloud",
       allMap: "Open thematic map",
+      allIndustryChain: "Open industry chain",
     },
     wordCloud: {
       all: "Combined terms",

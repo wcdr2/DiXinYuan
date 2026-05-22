@@ -5,6 +5,7 @@ import {
   getArticleBySlug,
   getArticles,
   getGraphDataset,
+  getIndustryChainDataset,
   getLogs,
   getMapDataset,
   getRelatedArticles,
@@ -21,6 +22,8 @@ import type {
   ArticlePage,
   CrawlLog,
   GraphDataset,
+  IndustryChainPreviewData,
+  IndustryChainDataset,
   MapDataset,
   Source,
   SummaryMetrics,
@@ -51,10 +54,35 @@ async function fetchFromBackend<T>(path: string, fallback: () => T): Promise<T> 
     if (!response.ok) {
       return fallback();
     }
-    return (await response.json()) as T;
+    const payload = (await response.json()) as T | null;
+    return payload === null ? fallback() : payload;
   } catch {
     return fallback();
   }
+}
+
+function hasCompleteIndustryChainDashboard(dataset: IndustryChainDataset | null | undefined): dataset is IndustryChainDataset {
+  const dashboard = dataset?.dashboard;
+  if (!dashboard) {
+    return false;
+  }
+
+  return (
+    Array.isArray(dataset?.stages) &&
+    dataset.stages.length > 0 &&
+    Array.isArray(dataset.evidenceArticles) &&
+    Array.isArray(dashboard.trendSeries) &&
+    dashboard.trendSeries.length >= 2 &&
+    dashboard.trendSeries.some((point) => typeof point.predicted === "number") &&
+    Array.isArray(dashboard.regionDistribution) &&
+    dashboard.regionDistribution.length > 0 &&
+    Array.isArray(dashboard.phaseShares) &&
+    dashboard.phaseShares.length > 0 &&
+    Number.isFinite(dashboard.scaleAmount) &&
+    Number.isFinite(dashboard.forecastScaleAmount) &&
+    Number.isFinite(dashboard.healthIndex) &&
+    dashboard.coveredCities > 0
+  );
 }
 
 function appendParam(params: URLSearchParams, key: string, value: string | undefined) {
@@ -124,6 +152,34 @@ export async function getRuntimeMapDataset(): Promise<MapDataset> {
   return fetchFromBackend<MapDataset>("/api/v1/datasets/map", getMapDataset);
 }
 
+export async function getRuntimeIndustryChainDataset(): Promise<IndustryChainDataset> {
+  const localDataset = getIndustryChainDataset();
+  const runtimeDataset = await fetchFromBackend<IndustryChainDataset>(
+    "/api/v1/datasets/industry-chain",
+    getIndustryChainDataset,
+  );
+
+  return hasCompleteIndustryChainDashboard(runtimeDataset) ? runtimeDataset : localDataset;
+}
+
+export async function getRuntimeIndustryChainPreviewData(): Promise<IndustryChainPreviewData> {
+  const dataset = await getRuntimeIndustryChainDataset();
+  const dashboard = dataset.dashboard;
+  const heatIndex = dashboard?.scaleAmount ?? dataset.phases.reduce((total, phase) => total + phase.heatScore, 0);
+
+  return {
+    phases: dataset.phases.slice(0, 3).map((phase) => ({
+      phase: phase.phase,
+      labelZh: phase.labelZh,
+      labelEn: phase.labelEn,
+      heatScore: phase.heatScore,
+    })),
+    heatIndex,
+    forecastIndex: dashboard?.forecastScaleAmount ?? heatIndex,
+    confidence: dashboard?.healthIndex ?? dataset.summary.averageConfidence,
+  };
+}
+
 export async function getRuntimeGraphDataset(): Promise<GraphDataset> {
   const localGraph = getGraphDataset();
 
@@ -161,6 +217,17 @@ export async function getRuntimeLogs(): Promise<CrawlLog[]> {
 
 export async function getRuntimeSummaryMetrics(): Promise<SummaryMetrics> {
   return fetchFromBackend<SummaryMetrics>("/api/v1/datasets/summary", getSummaryMetrics);
+}
+
+export async function getRuntimeGraphPreview() {
+  const summary = await getRuntimeSummaryMetrics();
+  const graph = getGraphDataset();
+
+  return {
+    entityCount: summary.totalEntities,
+    edgeCount: summary.totalEdges,
+    entities: graph.entities.slice(0, 6),
+  };
 }
 
 export async function getRuntimeWordCloudItems(category?: ArticleCategory | "all"): Promise<WordCloudItem[]> {

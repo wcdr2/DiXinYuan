@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { TopicOneMap } from "@/components/topic-one-map";
+import { TopicOneMapLoader } from "@/components/topic-one-map-loader";
 import { isLocale } from "@/lib/data";
 
 interface TopicOnePageProps {
@@ -13,5 +13,5 @@ export default async function TopicOnePage({ params }: TopicOnePageProps) {
     notFound();
   }
 
-  return <TopicOneMap locale={lang} />;
+  return <TopicOneMapLoader locale={lang} />;
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AIChatWidget } from "@/components/ai-chat-widget";
+import { AIChatWidgetLoader } from "@/components/ai-chat-widget-loader";
 import { getDictionary, withLocale } from "@/lib/site";
 import type { Locale } from "@/lib/types";
 import { LanguageSwitcher } from "@/components/language-switcher";
@@ -16,7 +16,7 @@ interface NavItem {
   external?: boolean;
 }
 
-const AI_KNOWLEDGE_BASE_URL = "https://www.baidu.com";
+const AI_KNOWLEDGE_BASE_URL = "http://10.126.126.5:52101/platform/creatChat";
 
 export function SiteShell({ locale, children }: SiteShellProps) {
   const dict = getDictionary(locale);
@@ -24,6 +24,7 @@ export function SiteShell({ locale, children }: SiteShellProps) {
     { label: dict.nav.home, href: withLocale(locale) },
     { label: dict.nav.news, href: withLocale(locale, "/news") },
     { label: dict.nav.wordCloud, href: withLocale(locale, "/word-cloud") },
+    { label: dict.nav.industryChain, href: withLocale(locale, "/industry-chain") },
     { label: dict.nav.map, href: withLocale(locale, "/map") },
     { label: dict.nav.topicOne, href: withLocale(locale, "/topic-one") },
     { label: dict.nav.graph, href: withLocale(locale, "/knowledge-graph") },
@@ -103,7 +104,7 @@ export function SiteShell({ locale, children }: SiteShellProps) {
         </div>
       </footer>
       <Suspense fallback={null}>
-        <AIChatWidget key={locale} locale={locale} />
+        <AIChatWidgetLoader locale={locale} />
       </Suspense>
     </div>
   );

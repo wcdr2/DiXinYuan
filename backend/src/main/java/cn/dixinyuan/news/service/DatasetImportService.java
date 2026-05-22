@@ -222,6 +222,7 @@ public class DatasetImportService {
     Map<String, String> files = Map.of(
         "summary", "summary.json",
         "word-cloud", "word-cloud.json",
+        "industry-chain", "industry-chain.json",
         "map", "map.json",
         "knowledge-graph", "knowledge-graph.json",
         "logs", "logs.json");

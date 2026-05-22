@@ -406,3 +406,37 @@ GET /api/v1/datasets/word-cloud
 - `category`: `all`、`enterprise`、`technology`、`policy` 之一。
 - `period`: 聚合周期，当前为 `30d`。
 - `articleCount`: 命中文章数量，前端作为辅助计数展示。
+
+### 产业链趋势数据集
+
+```http
+GET /api/v1/datasets/industry-chain
+```
+
+该接口返回产业链趋势研判数据。前端会优先请求该接口；后端不可用、快照缺失或请求失败时，自动回退到 `datasets/generated/industry-chain.json`。
+
+当前前端消费方式：
+
+- `/zh/industry-chain` 和 `/en/industry-chain` 渲染独立产业链趋势研判页面。
+- 首页分析视图读取同一数据集，展示产业链预览卡。
+- 证据新闻跳转到新闻详情；机会信号跳转到新闻筛选页。
+
+**核心字段：**
+
+- `summary`: 总链段数、证据新闻数、平均置信度、最强链段和领先趋势链段。
+- `phases`: 上游、中游、下游、反馈治理四个阶段的聚合热度和趋势。
+- `stages`: 各细分链段的 `heatScore`、`growthRate`、`evidenceCount`、`confidence`、`trend`、风险与机会信号。
+- `dashboard`: 前端全屏图谱使用的派生指标，包含新闻热度指数、2030 趋势外推指数、新闻样本数、证据新闻数、城市命中数、回测指标、驱动因素权重、区域新闻命中分布和环节热度占比。该字段不表示真实产业规模、企业总量或从业人员统计。
+- `forecast`: 确定性算法或 DeepSeek 生成的趋势研判文本。
+- `evidenceArticles`: 支撑产业链判断的站内证据新闻。
+
+产业链图谱的数据口径固定为：`课题三.docx` 中定义的产业链结构 + 站内公开新闻 + `scripts/update-datasets.mjs` 的确定性算法。页面上的“热度指数、预测指数、样本数、证据数、命中城市、驱动权重、区域分布”均由新闻标题、摘要、关键词、地域标签和分类命中产业链词典后计算得出，不使用参考图片中的数值。
+
+### 产业链 AI 趋势研判
+
+```http
+POST /api/industry-chain/forecast
+Content-Type: application/json
+```
+
+该接口复用现有 DeepSeek 服务端代理配置，只向模型传入站内产业链指标和证据新闻。未配置 `DEEPSEEK_API_KEY`、模型超时或返回异常时，接口返回 `forecast.model = "deterministic-fallback"` 的算法回退研判。默认模型为 `deepseek-v4-pro`，可通过 `DEEPSEEK_MODEL` 覆盖。

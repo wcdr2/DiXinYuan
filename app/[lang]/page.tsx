@@ -1,10 +1,12 @@
 ﻿import Link from "next/link";
 import { notFound } from "next/navigation";
+import { IndustryChainPreview } from "@/components/industry-chain-preview";
 import { MapPreview } from "@/components/map-preview";
 import { WordCloud } from "@/components/word-cloud";
 import {
   getRuntimeArticles,
-  getRuntimeGraphDataset,
+  getRuntimeGraphPreview,
+  getRuntimeIndustryChainPreviewData,
   getRuntimeMapDataset,
   getRuntimeSources,
   getRuntimeWordCloudItems,
@@ -50,9 +52,10 @@ export default async function HomePage({ params }: HomePageProps) {
   }
 
   const dict = getDictionary(lang);
-  const [articles, graph, mapDataset, wordCloudItems, sources] = await Promise.all([
+  const [articles, graphPreview, industryChainPreview, mapDataset, wordCloudItems, sources] = await Promise.all([
     getRuntimeArticles(),
-    getRuntimeGraphDataset(),
+    getRuntimeGraphPreview(),
+    getRuntimeIndustryChainPreviewData(),
     getRuntimeMapDataset(),
     getRuntimeWordCloudItems("all"),
     getRuntimeSources(),
@@ -86,8 +89,8 @@ export default async function HomePage({ params }: HomePageProps) {
     },
     {
       label: dict.hero.statGraph,
-      value: graph.entities.length,
-      detail: lang === "zh" ? `${graph.edges.length} 条关系边` : `${graph.edges.length} relations`,
+      value: graphPreview.entityCount,
+      detail: lang === "zh" ? `${graphPreview.edgeCount} 条关系边` : `${graphPreview.edgeCount} relations`,
     },
     {
       label: dict.hero.statUpdate,
@@ -316,9 +319,9 @@ export default async function HomePage({ params }: HomePageProps) {
               <p className="section-kicker">{dict.home.analytics}</p>
               <h2>{dict.sections.analytics}</h2>
             </div>
-            <span>{lang === "zh" ? "词云 · 地图 · 知识图谱" : "Cloud · Map · Graph"}</span>
+            <span>{lang === "zh" ? "词云 · 产业链 · 地图 · 知识图谱" : "Cloud · Chain · Map · Graph"}</span>
           </div>
-          <div className="analytics-grid analytics-grid--tri">
+          <div className="analytics-grid analytics-grid--quad">
             <div className="card-panel analytics-panel analytics-panel--heroic">
               <div className="section-heading-row">
                 <div>
@@ -330,6 +333,19 @@ export default async function HomePage({ params }: HomePageProps) {
                 </Link>
               </div>
               <WordCloud locale={lang} items={wordCloud} variant="dark" mode="preview" maxItems={14} />
+            </div>
+            <div className="card-panel analytics-panel analytics-panel--heroic analytics-panel--chain">
+              <div className="section-heading-row">
+                <div>
+                  <p className="section-kicker">{dict.home.analytics}</p>
+                  <h2>{dict.pageIntro.industryChainTitle}</h2>
+                </div>
+                <Link href={withLocale(lang, "/industry-chain")} className="text-link text-link--light">
+                  {dict.cards.allIndustryChain}
+                </Link>
+              </div>
+              <p className="panel-note panel-note--light">{dict.pageIntro.industryChainSummary}</p>
+              <IndustryChainPreview locale={lang} data={industryChainPreview} />
             </div>
             <div className="card-panel analytics-panel analytics-panel--heroic analytics-panel--map">
               <div className="section-heading-row">
@@ -356,7 +372,7 @@ export default async function HomePage({ params }: HomePageProps) {
               </div>
               <p className="panel-note panel-note--light">{dict.graph.selectPrompt}</p>
               <div className="insight-list insight-list--light">
-                {graph.entities.slice(0, 6).map((entity) => (
+                {graphPreview.entities.map((entity) => (
                   <div key={entity.id} className="insight-item insight-item--light">
                     <strong>{entity.name}</strong>
                     <span>{entity.relatedArticleIds.length} articles</span>

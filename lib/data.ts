@@ -1,5 +1,6 @@
 ﻿import articles from "@/datasets/generated/articles.json";
 import graph from "@/datasets/generated/knowledge-graph.json";
+import industryChain from "@/datasets/generated/industry-chain.json";
 import logs from "@/datasets/generated/logs.json";
 import map from "@/datasets/generated/map.json";
 import sources from "@/datasets/generated/sources.json";
@@ -13,6 +14,7 @@ import type {
   CrawlLog,
   Entity,
   GraphDataset,
+  IndustryChainDataset,
   MapDataset,
   Locale,
   Source,
@@ -64,6 +66,10 @@ export function getGraphEntities(): Entity[] {
 
 export function getMapDataset(): MapDataset {
   return map as MapDataset;
+}
+
+export function getIndustryChainDataset(): IndustryChainDataset {
+  return industryChain as IndustryChainDataset;
 }
 
 export function getLogs(): CrawlLog[] {

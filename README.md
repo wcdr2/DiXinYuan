@@ -237,7 +237,7 @@ NEXT_PUBLIC_BAIDU_MAP_AK=你的百度地图AK
 NEXT_PUBLIC_BAIDU_MAP_STYLE_ID=
 DEEPSEEK_API_KEY=
 DEEPSEEK_BASE_URL=https://api.deepseek.com
-DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_MODEL=deepseek-v4-pro
 ```
 
 说明：
@@ -603,6 +603,16 @@ SELECT COUNT(*) AS cleanup_operations
 FROM cleanup_audit_log;
 ```
 
+## 产业链图谱数据口径
+
+`/{lang}/industry-chain` 使用全屏产业链图谱展示上游基础支撑、中游数据服务、下游行业服务、跨境合作与趋势预测。页面数据只允许来自三类来源：
+
+- `课题三.docx` 中固定的产业链结构与阶段定义。
+- 站内公开新闻的标题、摘要、关键词、地域标签和分类。
+- `scripts/update-datasets.mjs` 可复算的确定性算法，包括词典命中、新闻证据加权、时间窗增速、趋势外推、驱动权重、区域新闻命中和回测指标。
+
+页面中的“热度指数、预测指数、产业链样本、证据新闻、覆盖城市、环节热度占比”等均为新闻挖掘指标，不代表真实产业规模、企业总量或从业人员统计。视觉参考图只作为样式方向，不能作为数据来源。
+
 ## 文档
 
 - [API 文档](docs/API.md) - 详细的 API 接口说明
@@ -634,7 +644,7 @@ AI 问答通过前端服务端接口 `POST /api/ai-chat` 调用 DeepSeek。
 ```bash
 DEEPSEEK_API_KEY=你的DeepSeek密钥
 DEEPSEEK_BASE_URL=https://api.deepseek.com
-DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_MODEL=deepseek-v4-pro
 ```
 
 如果不配置 `DEEPSEEK_API_KEY`，项目仍可正常启动。

@@ -143,6 +143,142 @@ export interface WordCloudItem {
   articleCount: number;
 }
 
+export type IndustryChainPhase = "upstream" | "midstream" | "downstream" | "feedback";
+
+export type IndustryChainTrend = "rising" | "stable" | "adjusting" | "risk_watch";
+
+export interface IndustryChainEvidenceArticle {
+  id: string;
+  slug: string;
+  title: string;
+  sourceName: string;
+  publishedAt: string;
+  summary: string;
+  category: ArticleCategory;
+  stageIds: string[];
+}
+
+export interface IndustryChainStage {
+  id: string;
+  phase: IndustryChainPhase;
+  labelZh: string;
+  labelEn: string;
+  descriptionZh: string;
+  descriptionEn: string;
+  keywords: string[];
+  articleIds: string[];
+  heatScore: number;
+  growthRate: number;
+  evidenceCount: number;
+  confidence: number;
+  trend: IndustryChainTrend;
+  opportunitySignals: string[];
+  riskSignals: string[];
+}
+
+export interface IndustryChainPhaseSummary {
+  phase: IndustryChainPhase;
+  labelZh: string;
+  labelEn: string;
+  heatScore: number;
+  evidenceCount: number;
+  trend: IndustryChainTrend;
+  stageIds: string[];
+}
+
+export interface IndustryChainForecast {
+  summaryZh: string;
+  summaryEn: string;
+  driversZh: string[];
+  driversEn: string[];
+  risksZh: string[];
+  risksEn: string[];
+  recommendationsZh: string[];
+  recommendationsEn: string[];
+  model: "deterministic-fallback" | string;
+  generatedAt: string;
+}
+
+export interface IndustryChainTrendPoint {
+  year: number;
+  actual?: number;
+  predicted?: number;
+  sentimentPositive: number;
+  sentimentNeutral: number;
+  sentimentNegative: number;
+}
+
+export interface IndustryChainDriverWeight {
+  labelZh: string;
+  labelEn: string;
+  weight: number;
+}
+
+export interface IndustryChainImpactEvent {
+  title: string;
+  impactScore: number;
+}
+
+export interface IndustryChainRegionDistribution {
+  regionId?: string;
+  region: string;
+  value: number;
+}
+
+export interface IndustryChainPhaseShare {
+  phase: IndustryChainPhase;
+  labelZh: string;
+  labelEn: string;
+  percent: number;
+}
+
+export interface IndustryChainDashboard {
+  baseYear: number;
+  forecastEndYear: number;
+  scaleAmount: number;
+  forecastScaleAmount: number;
+  enterpriseCount: number;
+  employeeCount: number;
+  coveredCities: number;
+  coveredDistricts: number;
+  cagr: number;
+  healthIndex: number;
+  evaluation: {
+    mape: number;
+    rmse: number;
+    r2: number;
+    accuracy: number;
+  };
+  trendSeries: IndustryChainTrendPoint[];
+  driverWeights: IndustryChainDriverWeight[];
+  impactEvents: IndustryChainImpactEvent[];
+  regionDistribution: IndustryChainRegionDistribution[];
+  phaseShares: IndustryChainPhaseShare[];
+}
+
+export interface IndustryChainDataset {
+  updatedAt: string;
+  summary: {
+    totalStages: number;
+    totalEvidenceArticles: number;
+    averageConfidence: number;
+    strongestStageId: string;
+    leadingTrendStageId: string;
+  };
+  phases: IndustryChainPhaseSummary[];
+  stages: IndustryChainStage[];
+  forecast: IndustryChainForecast;
+  dashboard: IndustryChainDashboard;
+  evidenceArticles: IndustryChainEvidenceArticle[];
+}
+
+export interface IndustryChainPreviewData {
+  phases: Array<Pick<IndustryChainPhaseSummary, "phase" | "labelZh" | "labelEn" | "heatScore">>;
+  heatIndex: number;
+  forecastIndex: number;
+  confidence: number;
+}
+
 export interface Entity {
   id: string;
   name: string;
