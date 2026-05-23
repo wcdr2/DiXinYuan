@@ -72,7 +72,7 @@ export function SiteShell({ locale, children }: SiteShellProps) {
           <nav className="site-nav" aria-label="Primary">
             {headerNavItems.map((item) =>
               item.external ? (
-                <a key={item.href} href={item.href} className="site-nav__link" target="_blank" rel="noreferrer">
+                <a key={item.href} href={item.href} className="site-nav__link" target="_self">
                   {item.label}
                 </a>
               ) : (
