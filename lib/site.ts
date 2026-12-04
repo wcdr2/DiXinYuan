@@ -432,7 +432,7 @@ export function getArticleRouteSegment(article: Pick<Article, "id" | "slug">) {
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "")
-    .slice(0, 80);
+    .slice(0, 36);
 
   return normalizedSlug ? `${article.id}-${normalizedSlug}` : article.id;
 }

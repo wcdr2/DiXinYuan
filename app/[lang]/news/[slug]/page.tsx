@@ -3,7 +3,14 @@ import { notFound } from "next/navigation";
 import { ArticleCard } from "@/components/article-card";
 import { formatDate, getArticles, isLocale } from "@/lib/data";
 import { getRuntimeArticleBySlug, getRuntimeRelatedArticles } from "@/lib/backend-data";
-import { categoryLabels, getCoverSurface, getDictionary, getSourceAccessUrls, withLocale } from "@/lib/site";
+import {
+  categoryLabels,
+  getArticleRouteSegment,
+  getCoverSurface,
+  getDictionary,
+  getSourceAccessUrls,
+  withLocale,
+} from "@/lib/site";
 
 interface NewsDetailProps {
   params: Promise<{ lang: string; slug: string }>;
@@ -20,12 +27,12 @@ function getReadableUrl(value: string) {
 }
 
 export function generateStaticParams() {
-  return getArticles().flatMap((article) => [
-    { lang: "zh", slug: article.id },
-    { lang: "en", slug: article.id },
-    { lang: "zh", slug: article.slug },
-    { lang: "en", slug: article.slug },
-  ]);
+  return getArticles().flatMap((article) =>
+    Array.from(new Set([article.id, getArticleRouteSegment(article)])).flatMap((slug) => [
+      { lang: "zh", slug },
+      { lang: "en", slug },
+    ]),
+  );
 }
 
 export default async function NewsDetailPage({ params }: NewsDetailProps) {
