@@ -29,6 +29,7 @@ CREATE DATABASE gx_geo_news CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 | `SPRING_DATASOURCE_URL` | 示例连接本机 3306 端口的 `gx_geo_news`。使用其他端口或库名时修改这里 |
 | `CRAWL_TRIGGER_TOKEN` | 设置自己的随机令牌，供手动采集等内部接口使用 |
 | `JAVA_API_BASE_URL` | 默认 `http://localhost:8080`，用于前端访问 Java 后端 |
+| `DEEPSEEK_API_KEY` | 使用站内 AI 生成式问答时，在项目根目录的 `.env.local` 中填写自己的 DeepSeek API 密钥。留空也可抓取新闻、浏览网站和查询新闻总数。若前端已启动，保存后重启 Next.js 服务即可生效 |
 | `APP_IMPORT_ON_STARTUP=true` | 来源表为空时导入随仓库发布的数据。以后使用同一个库，自动跳过初始化 |
 | `APP_AUTO_CRAWL_ON_STARTUP=true` | 每次启动后端自动发起一轮后台抓取 |
 | `APP_CRAWL_FIRST_START` | 本版设为 `2026-12-07T00:00:00`，从发布快照当日开始补抓。需要回溯更早的历史时，可在首次启动前调整 |
