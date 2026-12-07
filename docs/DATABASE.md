@@ -1,324 +1,40 @@
-# 数据库文档
+# 数据库与快照
 
-## 数据库架构
+Spring Boot 使用 Flyway 管理 MySQL 8 数据库。新库按 [README 的完整模式](../README.md)启动。所有字段类型、索引和约束以[迁移目录](../backend/src/main/resources/db/migration)为准。
 
-### 核心表
+## 数据表与统计
 
-#### sources - 新闻来源
+| 表 | 内容 |
+| --- | --- |
+| `sources` | 来源代码、名称、类型、入口、抓取规则、启用状态和绑定的白名单实体 |
+| `news` | 新闻身份、来源、规范 URL、slug、首次/末次发现时间及当前版本指针 |
+| `news_versions` | 各版本的标题、摘要、正文证据、链接状态、发布日期、分类、地区和关键词 |
+| `crawl_runs`、`crawl_run_sources` | 采集轮次、时间窗口、逐来源状态、候选与增量结果 |
+| `news_candidates` | 抓取候选、审核结果、拒绝原因和原始载荷 |
+| `dataset_snapshots` | 按类型和轮次保存的派生 JSON，通过 active 选择可用版本 |
+| `cleanup_audit_log` | 清理条件、预览标志、删除数量及审计报告位置 |
 
-存储所有新闻来源的配置信息。
+页面上的新闻总数按当前版本计算。资格条件包括启用且已绑定白名单的来源、可访问 URL 标志、允许日期范围与摘要硬词。相同过滤条件的计数与新闻列表共用 `NewsMapper.VISIBLE_ARTICLES`。严格质量审计还会核对正文、摘要包含关系和主题相关性，可按需重新校验 URL。接口见 [API 说明](API.md)。
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| id | BIGINT | 主键 |
-| source_code | VARCHAR(100) | 来源代码，唯一 |
-| name | VARCHAR(255) | 来源名称 |
-| category | VARCHAR(50) | 类别（政府、协会、科研、高校、企业、专业国际机构等；综合媒体/门户源不再准入） |
-| website_url | VARCHAR(500) | 官网URL |
-| rss_url | VARCHAR(500) | RSS订阅URL |
-| trust_level | INT | 信任等级（1-5） |
-| enabled | BOOLEAN | 是否启用 |
-| crawl_rule_json | TEXT | 抓取规则JSON |
-| created_at | DATETIME | 创建时间 |
-| updated_at | DATETIME | 更新时间 |
+## 初次导入与增量抓取
 
-**索引：**
-- `uk_sources_source_code`: 唯一索引 (source_code)
-- `idx_sources_category`: 普通索引 (category)
-- `idx_sources_enabled`: 普通索引 (enabled)
+Flyway 依次创建基础表、增量采集表和字段、清理审计表、来源白名单与 URL 校验字段，以及正文证据字段。以 `APP_IMPORT_ON_STARTUP=true` 启动且来源表为空时，导入器在事务中同步配置、公开新闻、派生数据和发布快照中的最近一轮来源日志。
 
-#### news - 新闻主表
-
-存储新闻的基本信息，每条新闻可以有多个版本。
-
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| id | BIGINT | 主键 |
-| news_code | VARCHAR(100) | 新闻代码，唯一 |
-| slug | VARCHAR(255) | URL友好的标识符 |
-| source_id | BIGINT | 来源ID，外键 -> sources.id |
-| current_version_id | BIGINT | 当前版本ID，外键 -> news_versions.id |
-| first_seen_at | DATETIME | 首次发现时间 |
-| last_updated_at | DATETIME | 最后更新时间 |
-| version_count | INT | 版本数量 |
-
-**索引：**
-- `uk_news_news_code`: 唯一索引 (news_code)
-- `idx_news_source_id`: 普通索引 (source_id)
-- `idx_news_first_seen_at`: 普通索引 (first_seen_at)
-
-#### news_versions - 新闻版本
-
-存储新闻的所有版本，支持内容变更追踪。
-
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| id | BIGINT | 主键 |
-| news_id | BIGINT | 新闻ID，外键 -> news.id |
-| title | VARCHAR(500) | 标题 |
-| summary | TEXT | 摘要 |
-| cover_image | VARCHAR(500) | 封面图片URL |
-| source_url | VARCHAR(500) | 来源URL |
-| original_url | VARCHAR(500) | 原始URL |
-| canonical_url | VARCHAR(500) | 规范URL |
-| published_at | DATETIME | 发布时间 |
-| language | VARCHAR(10) | 语言（zh, en） |
-| category | VARCHAR(50) | 分类 |
-| keywords_json | TEXT | 关键词JSON数组 |
-| region_tags_json | TEXT | 地区标签JSON数组 |
-| guangxi_related | BOOLEAN | 是否与广西相关 |
-| entity_ids_json | TEXT | 实体ID JSON数组 |
-| content_hash | VARCHAR(64) | 内容哈希（用于去重） |
-| raw_payload_json | TEXT | 原始数据JSON |
-| created_at | DATETIME | 创建时间 |
-
-**索引：**
-- `idx_news_versions_news_id`: 普通索引 (news_id)
-- `idx_news_versions_content_hash`: 普通索引 (content_hash)
-- `idx_news_versions_published_at`: 普通索引 (published_at)
-
-#### crawl_logs - 抓取日志
-
-记录每次抓取任务的执行情况。
-
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| id | BIGINT | 主键 |
-| source_id | BIGINT | 来源ID，外键 -> sources.id |
-| started_at | DATETIME | 开始时间 |
-| finished_at | DATETIME | 结束时间 |
-| status | VARCHAR(20) | 状态（success, failed, partial） |
-| items_found | INT | 发现的条目数 |
-| items_new | INT | 新增的条目数 |
-| items_updated | INT | 更新的条目数 |
-| items_skipped | INT | 跳过的条目数 |
-| error_message | TEXT | 错误信息 |
-
-**索引：**
-- `idx_crawl_logs_source_id`: 普通索引 (source_id)
-- `idx_crawl_logs_started_at`: 普通索引 (started_at)
-
-#### cleanup_audit_log - 清理审计日志
-
-记录所有新闻清理操作，用于审计和回溯。
-
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| id | BIGINT | 主键 |
-| cleanup_type | VARCHAR(40) | 清理类型，例如 `strict_relevance`、`noncompliant` |
-| criteria_json | JSON | 本次清理使用的规则快照 |
-| dry_run | BOOLEAN | 是否预览 |
-| deleted_news_count | INT | 删除新闻数 |
-| deleted_versions_count | INT | 删除版本数 |
-| audit_report_path | VARCHAR(512) | CSV 审计报告路径 |
-| started_at | DATETIME | 开始时间 |
-| finished_at | DATETIME | 结束时间 |
-| status | VARCHAR(30) | `preview`、`completed`、`failed` 等 |
-| error_message | TEXT | 失败信息 |
-
-**索引：**
-- `idx_cleanup_audit_log_type`: 普通索引 (cleanup_type)
-- `idx_cleanup_audit_log_started_at`: 普通索引 (started_at)
-
-## 数据库迁移
-
-项目使用 Flyway 进行数据库版本管理，迁移脚本位于 `backend/src/main/resources/db/migration/`。
-
-### 当前准入与审核字段
-
-从 `V4__add_source_whitelist_and_url_verification.sql` 开始，入库质量规则有显式字段支撑：
-
-- `sources.whitelist_entity_id`: 启用来源必须绑定到 `entity-whitelist.json` 中的机构实体。为空的来源会在来源同步时被停用。
-- `news_versions.url_verified_at`: 当前版本 URL 最近一次通过入库审核的验证时间。
-- `news_versions.url_status`: URL 状态，入库成功写入 `accessible`，迁移前旧数据默认为 `unknown`。
-- `news_versions.final_url`: URL 验证后的最终跳转地址。
-- `news_versions.summary`: 最终合格新闻的摘要必须包含摘要硬词之一，且必须是正文子串。
-- `news_versions.body_text`: 规范化正文证据。摘要来源、正文强相关、清理审计都依赖该字段；缺失正文的当前版本不合规。
-
-验收时以 `news` 当前版本唯一计数，不能用候选表或版本表代替。
-
-### 迁移历史
-
-- **V1__init_schema.sql**: 初始化数据库架构，创建 sources, news, news_versions, crawl_logs 表
-- **V2__add_trust_level.sql**: 为 sources 表添加 trust_level 字段
-- **V3__add_cleanup_audit_log.sql**: 创建 cleanup_audit_log 表，用于记录清理操作
-- **V4__add_source_whitelist_and_url_verification.sql**: 增加来源白名单绑定和 URL 验证状态字段
-- **V5__add_news_body_text.sql**: 为 `news_versions` 增加 `body_text`，保存规范化正文证据
-
-### 严格验收 SQL
-
-```sql
-SELECT COUNT(*) AS qualified_unique_news
-FROM news n
-JOIN news_versions v ON n.current_version_id = v.id
-JOIN sources s ON n.source_id = s.id
-WHERE s.active = 1
-  AND s.whitelist_entity_id IS NOT NULL
-  AND s.whitelist_entity_id <> ''
-  AND v.published_at BETWEEN '2024-01-01 00:00:00' AND NOW()
-  AND v.url_status = 'accessible'
-  AND v.body_text IS NOT NULL
-  AND v.body_text <> ''
-  AND INSTR(v.body_text, v.summary) > 0
-  AND (
-    v.summary LIKE '%地球信息科学%'
-    OR v.summary LIKE '%遥感%'
-    OR v.summary LIKE '%测绘%'
-    OR v.summary LIKE '%GIS%'
-    OR v.summary LIKE '%北斗%'
-    OR v.summary LIKE '%空天信息%'
-    OR v.summary LIKE '%实景三维%'
-    OR v.summary LIKE '%时空智能%'
-    OR v.summary LIKE '%自然资源数字化%'
-    OR v.summary LIKE '%低空遥感%'
-    OR v.summary LIKE '%数字孪生%'
-    OR v.summary LIKE '%智慧城市%'
-  );
-```
-
-严格主题相关性和实时 URL 可访问性需要通过应用侧 `quality-audit` 接口计算，因为它依赖核心关键词、词边界匹配、实体白名单和 HTTP 校验。
-
-2026-05-09 本地清理后的数据库验收结果：移除新华网、人民网、央视网、科技日报、中国新闻网、中国政府网后，`news` 当前版本总数 `694`，严格脚本 `qualifiedUniqueNews=694`，日期、来源、来源域名、详情页、URL 状态、正文、摘要来源和正文强相关违规均为 `0`；中文 `390` 条，广西相关 `89` 条。按用户要求停止继续补抓，最终实时 URL 校验删除了 5 条不可访问记录，并删除 2 条分页列表页误入库记录。
-
-### 执行迁移
-
-迁移会在应用启动时自动执行。如果需要手动执行：
-
-```bash
-mvn flyway:migrate
-```
-
-查看迁移状态：
-
-```bash
-mvn flyway:info
-```
-
-## 数据一致性
-
-### 外键约束
-
-- `news.source_id` -> `sources.id`
-- `news.current_version_id` -> `news_versions.id`
-- `news_versions.news_id` -> `news.id`
-- `crawl_logs.source_id` -> `sources.id`
-
-### 级联删除
-
-删除新闻时，需要先删除所有版本：
-
-```java
-// 1. 删除所有版本
-newsVersionMapper.delete(
-    new LambdaQueryWrapper<NewsVersionEntity>()
-        .eq(NewsVersionEntity::getNewsId, newsId));
-
-// 2. 删除新闻主记录
-newsMapper.deleteById(newsId);
-```
-
-### 内容去重
-
-使用 `content_hash` 字段进行内容去重：
-
-```java
-String contentHash = DigestUtils.sha256Hex(title + summary);
-NewsVersionEntity existing = newsVersionMapper.selectOne(
-    new LambdaQueryWrapper<NewsVersionEntity>()
-        .eq(NewsVersionEntity::getNewsId, newsId)
-        .eq(NewsVersionEntity::getContentHash, contentHash));
-```
-
-## 查询优化
-
-### 分页查询
-
-使用 MyBatis-Plus 的分页插件：
-
-```java
-Page<NewsEntity> page = new Page<>(pageNum, pageSize);
-Page<NewsEntity> result = newsMapper.selectPage(page,
-    new LambdaQueryWrapper<NewsEntity>()
-        .orderByDesc(NewsEntity::getFirstSeenAt));
-```
-
-### 关联查询
-
-查询新闻及其当前版本：
-
-```java
-@Select("SELECT n.*, nv.* FROM news n " +
-        "LEFT JOIN news_versions nv ON n.current_version_id = nv.id " +
-        "WHERE n.id = #{newsId}")
-NewsWithVersionDto selectNewsWithVersion(@Param("newsId") Long newsId);
-```
-
-### 索引使用建议
-
-- 按时间范围查询：使用 `idx_news_versions_published_at`
-- 按来源查询：使用 `idx_news_source_id`
-- 按内容哈希查询：使用 `idx_news_versions_content_hash`
+发布快照保存页面使用的公开记录及可追溯的文章链接。一次导入在本库记作 `seed-import`。各原始候选、完整正文与过去的采集窗口需通过数据库备份迁移。生产库恢复后仍可沿用自己的采集历史和增量游标。用快照建的新库首次抓取从 `APP_CRAWL_FIRST_START` 起步。
 
 ## 备份与恢复
 
-### 备份数据库
+完整迁移需同时保存数据库、对应版本的仓库及私有运行配置。下面假设库名为 `gx_geo_news`，账号为 `gx_user`；密码由客户端交互输入。
 
-```bash
-mysqldump -u root -p gx_geo_news > backup_$(date +%Y%m%d_%H%M%S).sql
+```sh
+mysqldump --single-transaction --no-tablespaces --default-character-set=utf8mb4 -u gx_user -p --result-file=gx_geo_news.sql gx_geo_news
 ```
 
-### 恢复数据库
-
-```bash
-mysql -u root -p gx_geo_news < backup_20240115_120000.sql
-```
-
-### 备份实体白名单
-
-```bash
-./scripts/backup-entity-whitelist.sh
-```
-
-备份文件保存在 `datasets/config/backups/` 目录。
-
-## 性能监控
-
-### 慢查询日志
-
-在 MySQL 配置中启用慢查询日志：
-
-```ini
-slow_query_log = 1
-slow_query_log_file = /var/log/mysql/slow-query.log
-long_query_time = 2
-```
-
-### 表统计信息
-
-查看表大小和行数：
+在目标 MySQL 创建一个新的空库，使用 MySQL 客户端登录，在提示符内输入：
 
 ```sql
-SELECT
-    table_name,
-    table_rows,
-    ROUND(data_length / 1024 / 1024, 2) AS data_size_mb,
-    ROUND(index_length / 1024 / 1024, 2) AS index_size_mb
-FROM information_schema.tables
-WHERE table_schema = 'gx_geo_news'
-ORDER BY data_length DESC;
+USE gx_geo_news;
+SOURCE gx_geo_news.sql;
 ```
 
-### 索引使用情况
-
-查看索引使用统计：
-
-```sql
-SELECT
-    table_name,
-    index_name,
-    cardinality,
-    seq_in_index
-FROM information_schema.statistics
-WHERE table_schema = 'gx_geo_news'
-ORDER BY table_name, index_name, seq_in_index;
-```
+`SOURCE` 的文件路径相对客户端启动目录。还原后先关闭自动抓取，核对 `/api/v1/news/page?pageSize=1`、`/api/v1/project-overview/coverage` 与 `/api/v1/collection-status`，再恢复采集配置。原始 SQL 转储和私有环境文件由运维方分别保存。

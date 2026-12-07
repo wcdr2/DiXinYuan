@@ -1,5 +1,61 @@
 # API 文档
 
+## 对外查询
+
+后端默认地址为 `http://localhost:8080`。下表的路径以 `/api/v1` 开头。返回的示例数值取决于当前数据库。
+
+| 方法和路径 | 用途 |
+| --- | --- |
+| `GET /health` | 服务状态 |
+| `GET /news/page` | 正式新闻列表，支持检索、分页与独立总数 |
+| `GET /news/{slugOrId}` | 单条公开新闻，找不到时返回 404 |
+| `GET /news?limit=60` | 兼容旧客户端的数组接口，最多返回 2,000 条 |
+| `GET /sources` | 启用且绑定机构的来源数组 |
+| `GET /sources/register` | 来源目录、最近轮次及其日志 |
+| `GET /sources/register/{code}/headlines` | 该来源的公开新闻总数及最近报道 |
+| `GET /sources/register/runs/{id}`、`GET /logs/latest` | 读取指定轮次或最新一轮的来源日志 |
+| `GET /collection-status` | 最近任务状态及起止时间 |
+| `GET /project-overview/coverage`、`GET /project-overview/graph` | 公开新闻覆盖、启用来源与图谱规模，各自附时间或版本 |
+| `GET /datasets/summary`、`/datasets/map`、`/datasets/word-cloud`、`/datasets/industry-chain` | 后端保存的派生快照，页面的当前时间窗和模型可进一步从公开新闻计算 |
+| `GET /datasets/knowledge-graph` | 完整研究图谱，含结构版本、证据版本与文章索引，支持 ETag 条件请求 |
+
+### 新闻检索
+
+```http
+GET /api/v1/news/page?page=1&pageSize=24&region=guilin&category=technology&language=zh&sort=latest
+```
+
+- `page` 从 1 开始，`pageSize` 默认 24、最大 60。结果含 `content`、`page`、`pageSize`、`totalElements`、`totalPages`、`hasPrevious` 和 `hasNext`。站内统计读取 `totalElements`。
+- `category` 接受 `enterprise`、`technology`、`policy`；`source` 传来源名称；`region` 传城市 ID 或地区标签；`guangxi=only` 限定广西相关新闻。
+- `query` 匹配标题、摘要、来源、关键词与地区；`keyword` 按主题词与别名匹配。`from`、`to` 接受 `YYYY-MM-DD`，含首尾日期。`language` 可取 `zh` 或 `en`，`sort` 可取 `latest` 或 `oldest`。
+- 文章字段包括 `id`、`slug`、`title`、`summary`、`sourceId`、`sourceName`、`originalUrl`、`publishedAt`、`language`、`category`、`keywords`、`regionTags`、`entityIds` 和 `isGuangxiRelated`。
+
+## 前端服务端接口
+
+以下路径位于 Next.js 服务（本地默认 3000 端口）。
+
+| 路径 | 用途 |
+| --- | --- |
+| `GET /api/map/atlas` | 城市、区域新闻、关键词和图谱主体数。相同 `If-None-Match` 可返回 304 |
+| `GET /api/knowledge-graph` | 查询版本；传 `entity`、`revision` 读取实体详情，可选 `region` 和逗号分隔的 `layers`。版本冲突返回 409 |
+| `GET /api/industry-chain/revision` | 产业链分析版本与数据状态 |
+| `POST /api/industry-chain/forecast` | JSON 提交 `locale` 和当前 `dataset`，返回 `forecast`。缺少模型配置时使用已有算法研判 |
+| `GET /api/source-register` | 默认返回概览；可用 `q/type/region/page` 筛选，或以 `view=sources/entities/source/entity/logs/log` 查看目录及详情 |
+| `GET /api/project-overview` | 新闻覆盖与图谱摘要，以及两者各自的数据状态 |
+| `POST /api/ai-chat` | 默认 JSON，发送 `Accept: application/x-ndjson` 可接收 `evidence`、`text`、`done` 或 `error` 事件 |
+
+站内问答请求示例：
+
+```json
+{
+  "locale": "zh",
+  "pathname": "/zh/assistant",
+  "messages": [{ "role": "user", "content": "当前网站有多少篇新闻？" }]
+}
+```
+
+返回的引用包含可打开的站内页面。需要生成式回答时，Next.js 服务端读取 `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL` 和 `DEEPSEEK_MODEL`。
+
 ## 内部抓取 API
 
 所有内部 API 需要在请求头中包含 `X-Internal-Token`，值为 `application.yml` 中配置的 `app.internal-token`。
@@ -245,198 +301,3 @@ node scripts\audit-strict-news.js
 - 操作者
 
 同时会生成 CSV 格式的审计报告，保存在 `target/audit/deletion-audit-{timestamp}.csv`。
-
-## 公共 API
-
-### 新闻列表
-
-```http
-GET /api/v1/news?query=遥感&limit=200
-```
-
-兼容列表接口仍返回数组，默认最多返回 `2000` 条。新闻页优先使用分页接口：
-
-```http
-GET /api/v1/news/page?page=1&pageSize=24&query=遥感&category=technology&guangxi=only
-```
-
-**查询参数：**
-
-- `limit` (int, 可选): 兼容列表接口返回条数，默认 `2000`，最大 `2000`。
-- 分页接口中的 `page` 从 `1` 开始，`pageSize` 默认 `24`，最大 `60`。
-- `query` 匹配标题、摘要、来源、关键词和地区标签。
-- `region` 支持前端地图区域 id，例如 `nanning`、`guilin`，后端会映射到数据库地区标签。
-
-**分页接口响应示例：**
-
-```json
-{
-  "content": [
-    {
-      "id": "news-123",
-      "slug": "news-slug",
-      "title": "新闻标题",
-      "summary": "新闻摘要",
-      "coverImage": "https://example.com/image.jpg",
-      "publishedAt": "2024-01-15T10:00:00",
-      "language": "zh",
-      "category": "政策",
-      "keywords": ["地理信息", "测绘"],
-      "regionTags": ["广西"],
-      "guangxiRelated": true
-    }
-  ],
-  "totalElements": 694,
-  "pageSize": 24,
-  "page": 1,
-  "totalPages": 29,
-  "hasPrevious": false,
-  "hasNext": true
-}
-```
-
-### 新闻详情
-
-```http
-GET /api/v1/news/{id}
-```
-
-**路径参数：**
-
-- `id` (string): 新闻ID
-
-**响应示例：**
-
-```json
-{
-  "id": "news-123",
-  "slug": "news-slug",
-  "title": "新闻标题",
-  "summary": "新闻摘要",
-  "coverImage": "https://example.com/image.jpg",
-  "sourceUrl": "https://example.com/news",
-  "originalUrl": "https://example.com/original",
-  "canonicalUrl": "https://example.com/canonical",
-  "publishedAt": "2024-01-15T10:00:00",
-  "language": "zh",
-  "category": "政策",
-  "keywords": ["地理信息", "测绘"],
-  "regionTags": ["广西"],
-  "guangxiRelated": true,
-  "entityIds": ["entity-1", "entity-2"],
-  "contentHash": "abc123",
-  "rawPayload": {}
-}
-```
-
-### 新闻来源列表
-
-```http
-GET /api/v1/sources?page=0&size=20
-```
-
-**查询参数：**
-
-- `page` (int, 可选): 页码，从0开始，默认 `0`
-- `size` (int, 可选): 每页大小，默认 `20`
-
-**响应示例：**
-
-```json
-{
-  "content": [
-    {
-      "id": 1,
-      "sourceCode": "source-code",
-      "name": "来源名称",
-      "category": "政府",
-      "websiteUrl": "https://example.com",
-      "rssUrl": "https://example.com/rss",
-      "trustLevel": 5,
-      "enabled": true
-    }
-  ],
-  "totalElements": 200,
-  "totalPages": 10,
-  "number": 0,
-  "size": 20
-}
-```
-
-### 词云数据集
-
-```http
-GET /api/v1/datasets/word-cloud
-```
-
-该接口返回最近周期内按栏目聚合后的词云词项。前端会优先请求该接口；后端不可用或请求失败时，自动回退到 `datasets/generated/word-cloud.json`。
-
-当前前端消费方式：
-
-- `/zh/word-cloud` 和 `/en/word-cloud` 读取 `all`、`enterprise`、`technology`、`policy` 四组词项，按顺序渲染为 4 个全屏章节。
-- 首页分析视图使用同一数据集的综合热词预览，当前限制为 `14` 个词。
-- 词项点击跳转到新闻列表页：`/{lang}/news?query=<term>`。
-- 接口 schema 未因词云视觉重设计而改变。
-
-**响应示例：**
-
-```json
-[
-  {
-    "term": "gis",
-    "weight": 327,
-    "category": "all",
-    "period": "30d",
-    "articleCount": 323
-  },
-  {
-    "term": "测绘",
-    "weight": 300,
-    "category": "all",
-    "period": "30d",
-    "articleCount": 223
-  }
-]
-```
-
-**字段说明：**
-
-- `term`: 展示词项，也是跳转新闻搜索时使用的查询词。
-- `weight`: 词项权重，用于排序和视觉层级计算。
-- `category`: `all`、`enterprise`、`technology`、`policy` 之一。
-- `period`: 聚合周期，当前为 `30d`。
-- `articleCount`: 命中文章数量，前端作为辅助计数展示。
-
-### 产业链趋势数据集
-
-```http
-GET /api/v1/datasets/industry-chain
-```
-
-该接口返回产业链趋势研判数据。前端会优先请求该接口；后端不可用、快照缺失或请求失败时，自动回退到 `datasets/generated/industry-chain.json`。
-
-当前前端消费方式：
-
-- `/zh/industry-chain` 和 `/en/industry-chain` 渲染独立产业链趋势研判页面。
-- 首页分析视图读取同一数据集，展示产业链预览卡。
-- 证据新闻跳转到新闻详情；机会信号跳转到新闻筛选页。
-
-**核心字段：**
-
-- `summary`: 总链段数、证据新闻数、平均置信度、最强链段和领先趋势链段。
-- `phases`: 上游、中游、下游、反馈治理四个阶段的聚合热度和趋势。
-- `stages`: 各细分链段的 `heatScore`、`growthRate`、`evidenceCount`、`confidence`、`trend`、风险与机会信号。
-- `dashboard`: 前端全屏图谱使用的派生指标，包含新闻热度指数、2030 趋势外推指数、新闻样本数、证据新闻数、城市命中数、回测指标、驱动因素权重、区域新闻命中分布和环节热度占比。该字段不表示真实产业规模、企业总量或从业人员统计。
-- `forecast`: 确定性算法或 DeepSeek 生成的趋势研判文本。
-- `evidenceArticles`: 支撑产业链判断的站内证据新闻。
-
-产业链图谱的数据口径固定为：`课题三.docx` 中定义的产业链结构 + 站内公开新闻 + `scripts/update-datasets.mjs` 的确定性算法。页面上的“热度指数、预测指数、样本数、证据数、命中城市、驱动权重、区域分布”均由新闻标题、摘要、关键词、地域标签和分类命中产业链词典后计算得出，不使用参考图片中的数值。
-
-### 产业链 AI 趋势研判
-
-```http
-POST /api/industry-chain/forecast
-Content-Type: application/json
-```
-
-该接口复用现有 DeepSeek 服务端代理配置，只向模型传入站内产业链指标和证据新闻。未配置 `DEEPSEEK_API_KEY`、模型超时或返回异常时，接口返回 `forecast.model = "deterministic-fallback"` 的算法回退研判。默认模型为 `deepseek-v4-pro`，可通过 `DEEPSEEK_MODEL` 覆盖。

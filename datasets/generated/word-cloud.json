@@ -1,0 +1,373 @@
+[
+  {
+    "term": "测绘",
+    "weight": 68,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 39
+  },
+  {
+    "term": "自然资源",
+    "weight": 64,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 35
+  },
+  {
+    "term": "地理信息",
+    "weight": 37,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 22
+  },
+  {
+    "term": "遥感",
+    "weight": 29,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 19
+  },
+  {
+    "term": "北斗",
+    "weight": 25,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 21
+  },
+  {
+    "term": "时空",
+    "weight": 24,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 19
+  },
+  {
+    "term": "GIS",
+    "weight": 15,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 14
+  },
+  {
+    "term": "geospatial",
+    "weight": 10,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 10
+  },
+  {
+    "term": "时空智能",
+    "weight": 10,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 7
+  },
+  {
+    "term": "国土空间",
+    "weight": 9,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 5
+  },
+  {
+    "term": "实景三维",
+    "weight": 8,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 4
+  },
+  {
+    "term": "数字孪生",
+    "weight": 7,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 7
+  },
+  {
+    "term": "卫星导航",
+    "weight": 7,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 6
+  },
+  {
+    "term": "mapping",
+    "weight": 6,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 6
+  },
+  {
+    "term": "低空",
+    "weight": 6,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 5
+  },
+  {
+    "term": "digital twin",
+    "weight": 6,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 6
+  },
+  {
+    "term": "空天信息",
+    "weight": 6,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 4
+  },
+  {
+    "term": "GIS & Mapping",
+    "weight": 5,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 5
+  },
+  {
+    "term": "Latest News",
+    "weight": 5,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 5
+  },
+  {
+    "term": "remote sensing",
+    "weight": 4,
+    "category": "all",
+    "period": "30d",
+    "articleCount": 4
+  },
+  {
+    "term": "北斗",
+    "weight": 8,
+    "category": "enterprise",
+    "period": "30d",
+    "articleCount": 7
+  },
+  {
+    "term": "时空",
+    "weight": 6,
+    "category": "enterprise",
+    "period": "30d",
+    "articleCount": 5
+  },
+  {
+    "term": "卫星导航",
+    "weight": 5,
+    "category": "enterprise",
+    "period": "30d",
+    "articleCount": 4
+  },
+  {
+    "term": "自然资源",
+    "weight": 2,
+    "category": "enterprise",
+    "period": "30d",
+    "articleCount": 1
+  },
+  {
+    "term": "数字孪生",
+    "weight": 1,
+    "category": "enterprise",
+    "period": "30d",
+    "articleCount": 1
+  },
+  {
+    "term": "高精度定位",
+    "weight": 1,
+    "category": "enterprise",
+    "period": "30d",
+    "articleCount": 1
+  },
+  {
+    "term": "测绘",
+    "weight": 1,
+    "category": "enterprise",
+    "period": "30d",
+    "articleCount": 1
+  },
+  {
+    "term": "GNSS",
+    "weight": 1,
+    "category": "enterprise",
+    "period": "30d",
+    "articleCount": 1
+  },
+  {
+    "term": "测绘",
+    "weight": 39,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 24
+  },
+  {
+    "term": "自然资源",
+    "weight": 36,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 21
+  },
+  {
+    "term": "地理信息",
+    "weight": 31,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 19
+  },
+  {
+    "term": "遥感",
+    "weight": 27,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 18
+  },
+  {
+    "term": "时空",
+    "weight": 18,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 14
+  },
+  {
+    "term": "北斗",
+    "weight": 17,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 14
+  },
+  {
+    "term": "GIS",
+    "weight": 15,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 14
+  },
+  {
+    "term": "geospatial",
+    "weight": 10,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 10
+  },
+  {
+    "term": "时空智能",
+    "weight": 10,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 7
+  },
+  {
+    "term": "实景三维",
+    "weight": 8,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 4
+  },
+  {
+    "term": "国土空间",
+    "weight": 7,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 4
+  },
+  {
+    "term": "mapping",
+    "weight": 6,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 6
+  },
+  {
+    "term": "低空",
+    "weight": 6,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 5
+  },
+  {
+    "term": "数字孪生",
+    "weight": 6,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 6
+  },
+  {
+    "term": "digital twin",
+    "weight": 6,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 6
+  },
+  {
+    "term": "空天信息",
+    "weight": 6,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 4
+  },
+  {
+    "term": "GIS & Mapping",
+    "weight": 5,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 5
+  },
+  {
+    "term": "Latest News",
+    "weight": 5,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 5
+  },
+  {
+    "term": "remote sensing",
+    "weight": 4,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 4
+  },
+  {
+    "term": "satellite",
+    "weight": 4,
+    "category": "technology",
+    "period": "30d",
+    "articleCount": 4
+  },
+  {
+    "term": "测绘",
+    "weight": 28,
+    "category": "policy",
+    "period": "30d",
+    "articleCount": 14
+  },
+  {
+    "term": "自然资源",
+    "weight": 26,
+    "category": "policy",
+    "period": "30d",
+    "articleCount": 13
+  },
+  {
+    "term": "地理信息",
+    "weight": 6,
+    "category": "policy",
+    "period": "30d",
+    "articleCount": 3
+  },
+  {
+    "term": "国土空间",
+    "weight": 2,
+    "category": "policy",
+    "period": "30d",
+    "articleCount": 1
+  },
+  {
+    "term": "遥感",
+    "weight": 2,
+    "category": "policy",
+    "period": "30d",
+    "articleCount": 1
+  }
+]

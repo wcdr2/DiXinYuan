@@ -39,6 +39,13 @@ public final class TimeSupport {
       return LocalDateTime.now(SHANGHAI);
     }
     String normalized = value.trim();
+    if (normalized.contains("T")) {
+      try {
+        return OffsetDateTime.parse(normalized).atZoneSameInstant(SHANGHAI).toLocalDateTime();
+      } catch (DateTimeParseException ignored) {
+        // Unzoned publisher dates use the local parsing rules below.
+      }
+    }
     Matcher stableCommon = Pattern
         .compile("(20\\d{2})[-/.\\u5e74](\\d{1,2})[-/.\\u6708](\\d{1,2})(?:[\\u65e5\\sT]+(\\d{1,2})(?::(\\d{1,2}))?)?")
         .matcher(normalized);

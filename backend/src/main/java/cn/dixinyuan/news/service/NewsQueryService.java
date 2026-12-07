@@ -32,14 +32,17 @@ public class NewsQueryService {
       Map.entry("chongzuo", "崇左"));
   private final NewsMapper newsMapper;
   private final JsonSupport jsonSupport;
+  private final KeywordAliasService keywordAliases;
   private final LocalDateTime minimumPublishedAt;
 
   public NewsQueryService(
       NewsMapper newsMapper,
       JsonSupport jsonSupport,
+      KeywordAliasService keywordAliases,
       @Value("${app.news-min-published-at:2024-01-01T00:00:00}") String minimumPublishedAt) {
     this.newsMapper = newsMapper;
     this.jsonSupport = jsonSupport;
+    this.keywordAliases = keywordAliases;
     this.minimumPublishedAt = LocalDateTime.parse(minimumPublishedAt);
   }
 
@@ -60,11 +63,13 @@ public class NewsQueryService {
             source,
             normalizeRegion(region),
             guangxi,
+            null,
+            List.of(),
             direction,
             safeLimit,
             0,
             minimumPublishedAt,
-            LocalDateTime.now().plusMinutes(1))
+            LocalDateTime.now(java.time.ZoneId.of("Asia/Taipei")).plusMinutes(1))
         .stream()
         .map(this::toArticle)
         .toList();
@@ -79,18 +84,37 @@ public class NewsQueryService {
       String sort,
       int page,
       int pageSize) {
+    return page(query, category, source, region, guangxi, sort, page, pageSize, null, null, null, null);
+  }
+
+  public ArticlePageDto page(String query, String category, String source, String region, String guangxi,
+      String sort, int page, int pageSize, String from, String to, String language, String keyword) {
     int requestedPage = Math.max(1, page);
     int safePageSize = Math.max(1, Math.min(pageSize, 60));
     String normalizedQuery = normalize(query);
     String direction = "oldest".equals(sort) ? "ASC" : "DESC";
-    LocalDateTime maxPublishedAt = LocalDateTime.now().plusMinutes(1);
+    LocalDateTime maxPublishedAt = LocalDateTime.now(java.time.ZoneId.of("Asia/Taipei"));
+    LocalDateTime minPublishedAt = minimumPublishedAt;
+    try {
+      if (from != null && !from.isBlank()) minPublishedAt = java.time.LocalDate.parse(from).atStartOfDay();
+      if (to != null && !to.isBlank()) {
+        LocalDateTime end = java.time.LocalDate.parse(to).plusDays(1).atStartOfDay().minusNanos(1000);
+        if (end.isBefore(maxPublishedAt)) maxPublishedAt = end;
+      }
+    } catch (java.time.DateTimeException error) {
+      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid date range");
+    }
+    if (minPublishedAt.isBefore(minimumPublishedAt)) minPublishedAt = minimumPublishedAt;
+    List<String> terms = keywordAliases.terms(keyword);
     long total = newsMapper.countCurrentArticleRows(
         normalizedQuery,
         category,
         source,
         normalizeRegion(region),
         guangxi,
-        minimumPublishedAt,
+        language,
+        terms,
+        minPublishedAt,
         maxPublishedAt);
     int totalPages = total == 0 ? 0 : (int) Math.ceil((double) total / safePageSize);
     int safePage = totalPages == 0 ? 1 : Math.min(requestedPage, totalPages);
@@ -101,10 +125,12 @@ public class NewsQueryService {
             source,
             normalizeRegion(region),
             guangxi,
+            language,
+            terms,
             direction,
             safePageSize,
             offset,
-            minimumPublishedAt,
+            minPublishedAt,
             maxPublishedAt)
         .stream()
         .map(this::toArticle)
@@ -127,11 +153,19 @@ public class NewsQueryService {
     return toArticle(newsMapper.selectCurrentArticleRowBySlugOrId(
         value,
         minimumPublishedAt,
-        LocalDateTime.now().plusMinutes(1)));
+        LocalDateTime.now(java.time.ZoneId.of("Asia/Taipei")).plusMinutes(1)));
   }
 
+  @org.springframework.transaction.annotation.Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
   public List<ArticleDto> loadCurrentArticles() {
-    return list(null, null, null, null, null, "latest", 2000);
+    List<ArticleDto> all = new java.util.ArrayList<>();
+    LocalDateTime max = LocalDateTime.now(java.time.ZoneId.of("Asia/Taipei"));
+    for (int offset = 0; ; offset += 1000) {
+      List<ArticleRowDto> batch = newsMapper.selectCurrentArticleRows(null, null, null, null, null,
+          null, List.of(), "DESC", 1000, offset, minimumPublishedAt, max);
+      batch.stream().map(this::toArticle).forEach(all::add);
+      if (batch.size() < 1000) return all;
+    }
   }
 
   private ArticleDto toArticle(ArticleRowDto row) {
@@ -142,9 +176,10 @@ public class NewsQueryService {
         row.getId(),
         row.getSlug(),
         row.getTitle(),
-        row.getSummary(),
+        NewsBodyTextSupport.publicSummary(row.getSummary()),
         row.getCoverImage(),
         row.getSourceName(),
+        row.getSourceId(),
         row.getSourceUrl(),
         row.getOriginalUrl(),
         TimeSupport.toIsoString(row.getPublishedAt()),
@@ -153,7 +188,8 @@ public class NewsQueryService {
         jsonSupport.parseStringList(row.getKeywordsJson()),
         jsonSupport.parseStringList(row.getRegionTagsJson()),
         row.getIsGuangxiRelated(),
-        jsonSupport.parseStringList(row.getEntityIdsJson()));
+        jsonSupport.parseStringList(row.getEntityIdsJson()),
+        TimeSupport.toIsoString(row.getLastSeenAt()));
   }
 
   private static String normalize(String value) {

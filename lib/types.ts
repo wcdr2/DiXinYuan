@@ -101,10 +101,12 @@ export interface Article {
   title: string;
   summary: string;
   coverImage: string;
+  sourceId?: string;
   sourceName: string;
   sourceUrl: string;
   originalUrl: string;
   publishedAt: string;
+  lastSeenAt?: string;
   language: "zh" | "en";
   category: ArticleCategory;
   keywords: string[];
@@ -139,8 +141,12 @@ export interface WordCloudItem {
   term: string;
   weight: number;
   category: ArticleCategory | "all";
-  period: "30d";
+  period: "7d" | "30d" | "90d";
   articleCount: number;
+  keywordId?: string;
+  previousCount?: number;
+  from?: string;
+  to?: string;
 }
 
 export type IndustryChainPhase = "upstream" | "midstream" | "downstream" | "feedback";
@@ -273,6 +279,7 @@ export interface IndustryChainDataset {
 }
 
 export interface IndustryChainPreviewData {
+  status: "live" | "stale" | "archive";
   phases: Array<Pick<IndustryChainPhaseSummary, "phase" | "labelZh" | "labelEn" | "heatScore">>;
   heatIndex: number;
   forecastIndex: number;

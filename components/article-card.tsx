@@ -8,13 +8,14 @@ interface ArticleCardProps {
   locale: Locale;
   variant?: "feature" | "default" | "compact";
   highlight?: string;
+  returnTo?: string;
 }
 
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function HighlightedText({ text, query }: { text: string; query?: string }) {
+export function HighlightedText({ text, query }: { text: string; query?: string }) {
   const normalized = query?.trim();
   if (!normalized || normalized.length < 2) {
     return <>{text}</>;
@@ -38,12 +39,14 @@ function HighlightedText({ text, query }: { text: string; query?: string }) {
   );
 }
 
-export function ArticleCard({ article, locale, variant = "default", highlight }: ArticleCardProps) {
+export function ArticleCard({ article, locale, variant = "default", highlight, returnTo }: ArticleCardProps) {
   const dict = getDictionary(locale);
-  const href = getArticleHref(locale, article);
+  const href = getArticleHref(locale, article) + (returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "");
   const cover = getCoverSurface(article.coverImage);
   const sourceAccess = getSourceAccessUrls(article.originalUrl, article.sourceUrl);
-  const backupLabel = locale === "zh" ? "镜像访问" : "Mirror";
+  const backupLabel = sourceAccess.usedMirror
+    ? (locale === "zh" ? "网页存档" : "Web archive")
+    : (locale === "zh" ? "来源网站" : "Source website");
 
   return (
     <article className={`article-card article-card--${variant}`}>

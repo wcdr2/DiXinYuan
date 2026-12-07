@@ -1,17 +1,23 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { GraphDetail } from "@/lib/knowledge-graph-runtime";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { getArticleHref, getDictionary, withLocale } from "@/lib/site";
-import type { Article, EvidenceRef, GraphDataset, GraphElementClass, Locale } from "@/lib/types";
-import type { ECharts, EChartsOption } from "echarts";
+import type { GraphDataset, GraphElementClass, Locale } from "@/lib/types";
+import type { EChartsType as ECharts } from "echarts/core";
+import type { EChartsOption } from "echarts";
 
 interface GraphExplorerProps {
   locale: Locale;
   dataset: GraphDataset;
-  articles: Article[];
-  initialRegion?: string;
+  revision: string;
+  structureVersion: string;
+  totals: { nodes: number; edges: number };
+  activeRegion: string;
   initialClass?: GraphElementClass | "all";
+  initialEntity?: string;
 }
 
 type GraphEntity = GraphDataset["entities"][number];
@@ -310,22 +316,6 @@ function getLayerLabel(locale: Locale, dataset: GraphDataset, value: GraphElemen
   };
 }
 
-function evidenceKey(ref: EvidenceRef, index: number) {
-  return ref.kind === "article" ? `article:${ref.articleId ?? index}` : `research:${ref.id ?? ref.title}:${index}`;
-}
-
-function dedupeEvidence(refs: EvidenceRef[]) {
-  const seen = new Set<string>();
-  return refs.filter((ref, index) => {
-    const key = evidenceKey(ref, index);
-    if (seen.has(key)) {
-      return false;
-    }
-    seen.add(key);
-    return true;
-  });
-}
-
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
@@ -395,6 +385,7 @@ function buildForceGraph(
   cityCenter: GraphEntity | null,
   visibleLayers: Set<GraphElementClass>,
   labels: typeof uiLabels[Locale],
+  relations: GraphDataset["edges"],
 ) {
   const nodes: ForceNode[] = [];
   const edges: ForceEdge[] = [];
@@ -448,16 +439,6 @@ function buildForceGraph(
       anchorY: slot.hub.y,
     });
 
-    if (cityCenter) {
-      edges.push({
-        id: `${cityCenter.id}-${hubId}`,
-        sourceId: cityCenter.id,
-        targetId: hubId,
-        layer: group.layer,
-        kind: "trunk",
-      });
-    }
-
     group.nodes.forEach((entity, index) => {
       const entityShape = getForceNodeShape("entity");
       const col = index % slot.block.cols;
@@ -485,16 +466,26 @@ function buildForceGraph(
         anchorY,
       });
 
-      edges.push({
-        id: `${hubId}-${entity.id}`,
-        sourceId: hubId,
-        targetId: entity.id,
-        layer: group.layer,
-        kind: "branch",
-      });
     });
   });
 
+  const realNodes = new Map(nodes.filter(node => node.entity).map(node => [node.id, node]));
+  const trunks = new Set<GraphElementClass>();
+  for (const relation of relations) {
+    const source = realNodes.get(relation.sourceEntityId);
+    const target = realNodes.get(relation.targetEntityId);
+    if (!source || !target) continue;
+    const layer = target.layer ?? source.layer;
+    if (!layer) continue;
+    const hub = `hub-${layer}`;
+    const fromCenter = source.kind === "center", toCenter = target.kind === "center";
+    if ((fromCenter || toCenter) && cityCenter && !trunks.has(layer)) {
+      trunks.add(layer);
+      edges.push({ id: `${cityCenter.id}-${hub}`, sourceId: cityCenter.id, targetId: hub, layer, kind: "trunk" });
+    }
+    edges.push({ id: `${source.id}-${relation.relationType}-${target.id}`, sourceId: fromCenter ? hub : source.id,
+      targetId: toCenter ? hub : target.id, layer, kind: "branch" });
+  }
   return { nodes, edges };
 }
 
@@ -521,8 +512,9 @@ function buildEchartsGraph(
   cityCenter: GraphEntity | null,
   visibleLayers: Set<GraphElementClass>,
   labels: typeof uiLabels[Locale],
+  relations: GraphDataset["edges"],
 ): EchartsKgGraph {
-  const force = buildForceGraph(groups, cityCenter, visibleLayers, labels);
+  const force = buildForceGraph(groups, cityCenter, visibleLayers, labels, relations);
   const positions = new Map<string, ForcePosition>();
   force.nodes.forEach((node) => {
     positions.set(node.id, getInitialForcePosition(node));
@@ -605,7 +597,7 @@ function buildEchartsGraph(
   };
 }
 
-function getEchartsOption(graph: EchartsKgGraph, selectedId: string, locale: Locale): EChartsOption {
+function getEchartsOption(graph: EchartsKgGraph, description: string): EChartsOption {
   const isSingleLayerGraph = graph.visibleLayerCount === 1;
   return {
     animationDuration: 450,
@@ -632,14 +624,9 @@ function getEchartsOption(graph: EchartsKgGraph, selectedId: string, locale: Loc
       {
         type: "graph",
         layout: isSingleLayerGraph ? "none" : "force",
-        data: graph.nodes.map((node) => ({
-          ...node,
-          itemStyle: {
-            ...node.itemStyle,
-            borderColor: selectedId && node.entityId === selectedId ? "#ffcf4a" : node.itemStyle.borderColor,
-            borderWidth: selectedId && node.entityId === selectedId ? node.itemStyle.borderWidth + 2 : node.itemStyle.borderWidth,
-          },
-        })),
+        data: graph.nodes,
+        selectedMode: "single",
+        select: { itemStyle: { borderColor: "#ffcf4a", borderWidth: 3 } },
         links: graph.links,
         categories: graph.categories,
         roam: true,
@@ -677,50 +664,88 @@ function getEchartsOption(graph: EchartsKgGraph, selectedId: string, locale: Loc
     ],
     aria: {
       enabled: true,
+      label: { description },
     },
   };
 }
 
-export function GraphExplorer({ locale, dataset, articles, initialRegion = "guangxi", initialClass = "all" }: GraphExplorerProps) {
+function selectChartNode(chart: ECharts, graph: EchartsKgGraph, id: string) {
+  const index = graph.nodes.findIndex(node => node.entityId === id);
+  if (index >= 0) chart.dispatchAction({ type: "select", seriesIndex: 0, dataIndex: index });
+  else chart.dispatchAction({ type: "unselect", seriesIndex: 0, dataIndex: graph.nodes.map((_, i) => i) });
+}
+
+export function GraphExplorer({ locale, dataset, revision: initialRevision, structureVersion, totals, activeRegion, initialClass = "all", initialEntity = "" }: GraphExplorerProps) {
+  const router = useRouter();
   const dict = getDictionary(locale);
   const labels = uiLabels[locale];
   const forceLabels = forceUiLabels[locale];
-  const articleLookup = useMemo(() => new Map(articles.map((article) => [article.id, article])), [articles]);
-  const entityMap = useMemo(() => new Map(dataset.entities.map((entity) => [entity.id, entity])), [dataset.entities]);
-  const regionOptions = dataset.regionScopes ?? [];
-  const cityScopes = regionOptions.filter((scope) => scope.spatialScope === "city");
-  const initialRegionId = regionOptions.some((scope) => scope.id === initialRegion) ? initialRegion : "guangxi";
-  const [activeRegion, setActiveRegion] = useState(initialRegionId);
+  const entityMap = useMemo(() => new Map(dataset.entities.map(entity => [entity.id, entity])), [dataset.entities]);
+  const cityScopes = useMemo(() => dataset.regionScopes?.filter(scope => scope.spatialScope === "city") ?? [], [dataset.regionScopes]);
+  const changeRegion = (region: string) => {
+    const path = withLocale(locale, "/knowledge-graph");
+    router.push(region === "guangxi" ? path : path + "?region=" + encodeURIComponent(region), { scroll: false });
+  };
   const [activeClass, setActiveClass] = useState<GraphElementClass | "all">(initialClass);
   const [visibleLayers, setVisibleLayers] = useState<Set<GraphElementClass>>(
     () => new Set(initialClass === "all" ? elementOrder : [initialClass]),
   );
   const [viewMode, setViewMode] = useState<CityViewMode>("visual");
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedId, setSelectedId] = useState(initialEntity);
   const [layoutVersion, setLayoutVersion] = useState(0);
   const echartsDomRef = useRef<HTMLDivElement | null>(null);
   const echartsInstanceRef = useRef<ECharts | null>(null);
   const isOverview = activeRegion === "guangxi" || activeRegion === "all";
   const normalizedQuery = normalize(query);
 
-  const provinceEntity = entityMap.get("guangxi") ?? dataset.entities[0] ?? null;
-  const cityEntities = cityScopes
-    .map((scope) => entityMap.get(scope.id))
-    .filter((entity): entity is GraphDataset["entities"][number] => Boolean(entity));
+  const provinceEntity = entityMap.get("guangxi");
+  const cityEntities = cityScopes.map(scope => entityMap.get(scope.id)).filter((entity): entity is GraphEntity => Boolean(entity));
+  const scopedEntities = dataset.entities;
+  const [detail, setDetail] = useState<GraphDetail | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [revision, setRevision] = useState(initialRevision);
+  useEffect(() => setRevision(initialRevision), [initialRevision]);
 
-  const scopedEntities = useMemo(() => {
-    if (isOverview) {
-      return [provinceEntity, ...cityEntities].filter((entity): entity is GraphDataset["entities"][number] => Boolean(entity));
+  useEffect(() => {
+    const controller = new AbortController();
+    let checking = false;
+    async function check() {
+      if (document.hidden || checking) return;
+      checking = true;
+      try {
+        const response = await fetch("/api/knowledge-graph", { cache: "no-store", signal: controller.signal });
+        if (!response.ok) return;
+        const latest = await response.json();
+        if (controller.signal.aborted) return;
+        if (latest.structureVersion !== structureVersion) router.refresh();
+        else setRevision(latest.revision);
+      } catch { /* The next visible check retries. */ }
+      finally { checking = false; }
     }
+    const timer = window.setInterval(check, 20_000);
+    document.addEventListener("visibilitychange", check);
+    return () => { controller.abort(); clearInterval(timer); document.removeEventListener("visibilitychange", check); };
+  }, [structureVersion, router]);
 
-    return dataset.entities.filter((entity) => {
-      if (entity.id === activeRegion) {
-        return true;
-      }
-      return entity.parentId === activeRegion || (entity.regionIds ?? []).includes(activeRegion);
-    });
-  }, [activeRegion, cityEntities, dataset.entities, isOverview, provinceEntity]);
+  useEffect(() => {
+    setFailed(false);
+    if (!selectedId) return;
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const query = new URLSearchParams({ entity: selectedId, revision, region: activeRegion, layers: [...visibleLayers].join(",") });
+        const response = await fetch("/api/knowledge-graph?" + query, { cache: "no-store", signal: controller.signal });
+        if (response.status === 409) { router.refresh(); return; }
+        if (!response.ok) throw new Error("Graph detail " + response.status);
+        const result: GraphDetail = await response.json();
+        if (!controller.signal.aborted) setDetail(result);
+      } catch { if (!controller.signal.aborted) setFailed(true); }
+    }
+    void load();
+    return () => controller.abort();
+  }, [selectedId, revision, activeRegion, visibleLayers, router, retry]);
 
   const layerGroups = useMemo(
     () =>
@@ -738,49 +763,22 @@ export function GraphExplorer({ locale, dataset, articles, initialRegion = "guan
     [activeRegion, dataset, locale, scopedEntities],
   );
 
-  const displayedGroups = activeClass === "all" ? layerGroups : layerGroups.filter((group) => group.layer === activeClass);
+  const displayedGroups = layerGroups.filter(group => visibleLayers.has(group.layer));
   const cityCenter = entityMap.get(activeRegion) ?? null;
-  const selectedEntity = selectedId ? entityMap.get(selectedId) ?? null : null;
+  const selectedDetail = detail?.entity.id === selectedId && detail.revision === revision ? detail : null;
+  const selectedEntity = entityMap.get(selectedId) ?? selectedDetail?.entity;
   const echartsGraph = useMemo(
-    () => buildEchartsGraph(layerGroups, cityCenter, visibleLayers, labels),
-    [cityCenter, labels, layerGroups, visibleLayers],
+    () => buildEchartsGraph(layerGroups, cityCenter, visibleLayers, labels, dataset.edges),
+    [cityCenter, labels, layerGroups, visibleLayers, dataset.edges],
   );
 
-  const cityNodeCount = isOverview ? cityEntities.length + (provinceEntity ? 1 : 0) : scopedEntities.length;
-  const directEdges = useMemo(() => {
-    if (!selectedEntity) {
-      return [];
-    }
-    return dataset.edges.filter((edge) => edge.sourceEntityId === selectedEntity.id || edge.targetEntityId === selectedEntity.id);
-  }, [dataset.edges, selectedEntity]);
-
-  const evidenceRefs = useMemo(() => {
-    if (!selectedEntity) {
-      return [];
-    }
-    const articleRefs = selectedEntity.relatedArticleIds
-      .map((articleId) => articleLookup.get(articleId))
-      .filter((article): article is Article => Boolean(article))
-      .map((article) => ({
-        kind: "article" as const,
-        articleId: article.id,
-        title: article.title,
-        sourceLabel: article.sourceName,
-        url: article.originalUrl,
-        publishedAt: article.publishedAt,
-      }));
-
-    return dedupeEvidence([
-      ...(selectedEntity.sourceRefs ?? []),
-      ...directEdges.flatMap((edge) => edge.evidenceRefs ?? []),
-      ...articleRefs,
-    ]).slice(0, 16);
-  }, [articleLookup, directEdges, selectedEntity]);
-
-  const visibleNodeIds = useMemo(() => new Set(scopedEntities.map((entity) => entity.id)), [scopedEntities]);
-  const visibleEdges = dataset.edges.filter(
-    (edge) => visibleNodeIds.has(edge.sourceEntityId) && visibleNodeIds.has(edge.targetEntityId),
-  );
+  const visibleNodeIds = useMemo(() => new Set(scopedEntities.filter(entity =>
+    isOverview || entity.id === activeRegion || (entity.elementClass && visibleLayers.has(entity.elementClass))
+  ).map(entity => entity.id)), [scopedEntities, isOverview, activeRegion, visibleLayers]);
+  const cityNodeCount = visibleNodeIds.size;
+  const edgeCount = useMemo(() => dataset.edges.filter(edge =>
+    visibleNodeIds.has(edge.sourceEntityId) && visibleNodeIds.has(edge.targetEntityId)
+  ).length, [dataset.edges, visibleNodeIds]);
 
   const matchesQuery = (entity: GraphDataset["entities"][number]) => {
     if (!normalizedQuery) {
@@ -794,6 +792,7 @@ export function GraphExplorer({ locale, dataset, articles, initialRegion = "guan
 
   const syncVisibleLayers = (nextLayers: Set<GraphElementClass>) => {
     setVisibleLayers(new Set(nextLayers));
+    if (selectedEntity?.id !== activeRegion && selectedEntity?.elementClass && !nextLayers.has(selectedEntity.elementClass)) setSelectedId("");
     if (nextLayers.size === 1) {
       setActiveClass([...nextLayers][0]);
       return;
@@ -818,79 +817,60 @@ export function GraphExplorer({ locale, dataset, articles, initialRegion = "guan
   };
 
   useEffect(() => {
-    setSelectedId("");
-  }, [activeRegion, activeClass]);
+    setVisibleLayers(new Set(initialClass === "all" ? elementOrder : [initialClass]));
+    setActiveClass(initialClass);
+    setSelectedId(initialEntity);
+  }, [activeRegion, initialClass, initialEntity]);
 
+  const selectedRef = useRef(selectedId);
   useEffect(() => {
-    if (isOverview || viewMode !== "visual") {
-      return;
-    }
+    selectedRef.current = selectedId;
+    const chart = echartsInstanceRef.current;
+    if (chart) selectChartNode(chart, echartsGraph, selectedId);
+  }, [selectedId, echartsGraph]);
 
-    let disposed = false;
-    let resizeObserver: ResizeObserver | null = null;
-    let resizeHandler: (() => void) | null = null;
+  const viewport = useRef<{ key: string; zoom?: number; center?: [number, number] } | null>(null);
+  useEffect(() => {
     const dom = echartsDomRef.current;
-    if (!dom) {
-      return;
-    }
-
-    import("echarts").then((echarts) => {
-      if (disposed || !echartsDomRef.current) {
-        return;
-      }
-      const chart = echartsInstanceRef.current ?? echarts.init(echartsDomRef.current, undefined, { renderer: "svg" });
+    if (!dom || isOverview) return;
+    let disposed = false;
+    let chart: ECharts | undefined;
+    let loading = false;
+    const key = [activeRegion, ...visibleLayers, layoutVersion].join("/");
+    const description = `${cityCenter?.name ?? ""} · ${cityNodeCount} ${labels.nodeCount} · ${edgeCount} ${labels.relationCount}`;
+    const observeSize = async () => {
+      if (!dom.clientWidth || !dom.clientHeight || disposed || loading) return;
+      if (chart) { chart.resize(); return; }
+      loading = true;
+      const { initGraph } = await import("./knowledge-graph-chart");
+      loading = false;
+      if (disposed || !dom.clientWidth || !dom.clientHeight) return;
+      chart = initGraph(dom);
       echartsInstanceRef.current = chart;
-      chart.setOption(getEchartsOption(echartsGraph, selectedId, locale), true);
-      chart.off("click");
-      chart.on("click", (params) => {
+      chart.setOption(getEchartsOption(echartsGraph, description));
+      if (viewport.current?.key === key) {
+        const { zoom, center } = viewport.current;
+        chart.setOption({ series: [{ zoom, center }] });
+      }
+      selectChartNode(chart, echartsGraph, selectedRef.current);
+      chart.on("click", params => {
         const data = params.data as Partial<EchartsKgNode> | undefined;
-        if (data?.entityId) {
-          setSelectedId(data.entityId);
-        }
+        if (data?.entityId) setSelectedId(data.entityId);
       });
-
-      const debugState = {
-        nodeCount: echartsGraph.nodes.length,
-        edgeCount: echartsGraph.links.length,
-        counts: echartsGraph.counts,
-        visibleLayers: [...visibleLayers],
-        selectedId,
-        layoutVersion,
-      };
-      echartsDomRef.current.dataset.kgEchartsNodeCount = String(debugState.nodeCount);
-      echartsDomRef.current.dataset.kgEchartsEdgeCount = String(debugState.edgeCount);
-      echartsDomRef.current.dataset.kgEchartsLayers = debugState.visibleLayers.join(",");
-      const debugWindow = window as Window & {
-        __KG_ECHARTS_STATE__?: typeof debugState;
-        __KG_ECHARTS_INSTANCE__?: ECharts;
-      };
-      debugWindow.__KG_ECHARTS_STATE__ = debugState;
-      debugWindow.__KG_ECHARTS_INSTANCE__ = chart;
-
-      resizeHandler = () => chart.resize();
-      window.addEventListener("resize", resizeHandler);
-      resizeObserver = new ResizeObserver(() => chart.resize());
-      resizeObserver.observe(echartsDomRef.current);
-    });
-
+    };
+    const observer = new ResizeObserver(observeSize);
+    observer.observe(dom);
     return () => {
       disposed = true;
-      if (resizeHandler) {
-        window.removeEventListener("resize", resizeHandler);
+      observer.disconnect();
+      if (chart) {
+        const series = (chart.getOption().series as { zoom?: number; center?: [number, number] }[])[0];
+        viewport.current = { key, zoom: series.zoom, center: series.center };
+        chart.dispose();
+        echartsInstanceRef.current = null;
       }
-      resizeObserver?.disconnect();
     };
-  }, [echartsGraph, isOverview, layoutVersion, locale, selectedId, viewMode, visibleLayers]);
-
-  useEffect(() => {
-    return () => {
-      echartsInstanceRef.current?.dispose();
-      echartsInstanceRef.current = null;
-      const debugWindow = window as Window & { __KG_ECHARTS_INSTANCE__?: ECharts; __KG_ECHARTS_STATE__?: unknown };
-      delete debugWindow.__KG_ECHARTS_INSTANCE__;
-      delete debugWindow.__KG_ECHARTS_STATE__;
-    };
-  }, []);
+  }, [activeRegion, cityCenter, cityNodeCount, echartsGraph, edgeCount, isOverview, labels, layoutVersion, visibleLayers]);
 
   return (
     <div className="kg-page kg-research">
@@ -921,8 +901,7 @@ export function GraphExplorer({ locale, dataset, articles, initialRegion = "guan
               <select
                 value={activeRegion}
                 onChange={(event) => {
-                  setActiveRegion(event.target.value);
-                  syncVisibleLayers(new Set(elementOrder));
+                  changeRegion(event.target.value);
                 }}
                 className="kg-select"
               >
@@ -942,17 +921,18 @@ export function GraphExplorer({ locale, dataset, articles, initialRegion = "guan
           </div>
         </header>
 
-        <div className="kg-research-metrics" aria-label="graph metrics">
+        <div className="kg-research-metrics" aria-label={locale === "zh" ? "当前视野统计" : "Current view totals"}
+          title={locale === "zh" ? `当前视野 · 全库共 ${totals.nodes} 个节点、${totals.edges} 条关系` : `Current view · Catalog: ${totals.nodes} nodes, ${totals.edges} relations`}>
           <div>
             <strong>{cityNodeCount}</strong>
             <span>{labels.nodeCount}</span>
           </div>
           <div>
-            <strong>{visibleEdges.length}</strong>
+            <strong>{edgeCount}</strong>
             <span>{labels.relationCount}</span>
           </div>
           <div>
-            <strong>{isOverview ? 14 : 5}</strong>
+            <strong>{isOverview ? cityScopes.length : visibleLayers.size}</strong>
             <span>{isOverview ? labels.cityFocus : labels.allLayers}</span>
           </div>
         </div>
@@ -972,8 +952,7 @@ export function GraphExplorer({ locale, dataset, articles, initialRegion = "guan
                   type="button"
                   className={matchesQuery(entity) ? "kg-city-orb is-matched" : "kg-city-orb"}
                   onClick={() => {
-                    setActiveRegion(entity.id);
-                    syncVisibleLayers(new Set(elementOrder));
+                    changeRegion(entity.id);
                   }}
                   data-kg-node-id={entity.id}
                   data-kg-node-class={entity.elementClass}
@@ -1013,8 +992,8 @@ export function GraphExplorer({ locale, dataset, articles, initialRegion = "guan
               })}
             </div>
 
-            {viewMode === "visual" ? (
-              <div className="kg-visual-frame kg-echarts-frame" data-kg-visual-mode={activeClass} data-kg-echarts-frame>
+              <div className="kg-visual-frame kg-echarts-frame" data-kg-visual-mode={activeClass} data-kg-echarts-frame
+                style={viewMode === "text" ? { display: "none" } : undefined}>
                 <div className="kg-echarts-dashboard">
                   <header className="kg-echarts-header">
                     <div>
@@ -1024,11 +1003,11 @@ export function GraphExplorer({ locale, dataset, articles, initialRegion = "guan
                     <div className="kg-echarts-stats" aria-label="echarts graph stats">
                       <div>
                         <span>{labels.nodeCount}</span>
-                        <strong>{echartsGraph.nodes.length}</strong>
+                        <strong>{cityNodeCount}</strong>
                       </div>
                       <div>
                         <span>{labels.relationCount}</span>
-                        <strong>{echartsGraph.links.length}</strong>
+                        <strong>{edgeCount}</strong>
                       </div>
                       <div>
                         <span>{forceLabels.visibleBranches}</span>
@@ -1043,13 +1022,15 @@ export function GraphExplorer({ locale, dataset, articles, initialRegion = "guan
                     role="img"
                     aria-label={`${cityCenter?.name ?? ""}${labels.visualView}`}
                     data-kg-echarts-graph
+                    data-kg-echarts-node-count={cityNodeCount}
+                    data-kg-echarts-edge-count={edgeCount}
                   />
                 </div>
 
                 <aside className="kg-force-panel kg-echarts-panel" aria-label={forceLabels.graphControls} data-kg-force-panel data-kg-echarts-panel>
                   <header>
                     <span>{forceLabels.graphControls}</span>
-                    <strong>{echartsGraph.nodes.length}</strong>
+                    <strong>{cityNodeCount}</strong>
                   </header>
                   <p>{forceLabels.dragHint}</p>
 
@@ -1099,7 +1080,7 @@ export function GraphExplorer({ locale, dataset, articles, initialRegion = "guan
                   </div>
                 </aside>
               </div>
-            ) : (
+            {viewMode === "text" && (
               <div className="kg-city-canvas">
                 {activeClass === "all" && cityCenter ? (
                   <button
@@ -1184,7 +1165,7 @@ export function GraphExplorer({ locale, dataset, articles, initialRegion = "guan
                       </Link>
                     ) : null}
                     <span className="source-chip source-chip--strong">
-                      {(selectedEntity.sourceRefs?.length ?? 0) + selectedEntity.relatedArticleIds.length} {labels.evidenceCount}
+                      {selectedDetail?.count ?? "…"} {labels.evidenceCount}
                     </span>
                   </div>
 
@@ -1212,33 +1193,30 @@ export function GraphExplorer({ locale, dataset, articles, initialRegion = "guan
 
                   <section className="kg-detail-list">
                     <h4>{labels.relationTitle}</h4>
-                    {directEdges.slice(0, 20).map((edge) => {
-                      const targetId = edge.sourceEntityId === selectedEntity.id ? edge.targetEntityId : edge.sourceEntityId;
-                      const target = entityMap.get(targetId);
-                      return target ? (
-                        <button key={`${edge.sourceEntityId}-${edge.targetEntityId}-${edge.relationType}`} type="button" onClick={() => setSelectedId(target.id)}>
-                          <strong>{target.name}</strong>
-                          <span>{target.elementClass ? getLayerLabel(locale, dataset, target.elementClass).label : edge.relationType}</span>
-                        </button>
-                      ) : null;
-                    })}
+                    {selectedDetail?.neighbors.map(target => (
+                      <button key={target.id + ":" + target.relationType} type="button" onClick={() => setSelectedId(target.id)}>
+                        <strong>{target.name}</strong>
+                        <span>{target.elementClass ? getLayerLabel(locale, dataset, target.elementClass).label : target.relationType}</span>
+                      </button>
+                    ))}
                   </section>
 
                   <section className="kg-detail-list">
                     <h4>{labels.evidenceTitle}</h4>
-                    {evidenceRefs.map((ref, index) =>
-                      ref.kind === "article" && ref.articleId && articleLookup.get(ref.articleId) ? (
-                        <Link key={evidenceKey(ref, index)} href={getArticleHref(locale, articleLookup.get(ref.articleId)!)} className="kg-evidence-link">
+                    {failed && <button type="button" onClick={() => setRetry(n => n + 1)}>{locale === "zh" ? "加载失败，重试" : "Retry loading"}</button>}
+                    {selectedDetail?.refs.map((ref) =>
+                      ref.kind === "article" && ref.articleId ? (
+                        <Link key={ref.articleId ?? ref.id ?? ref.url ?? ref.title} href={getArticleHref(locale, { id: ref.articleId, slug: ref.slug ?? "" })} className="kg-evidence-link">
                           <strong>{ref.title}</strong>
                           <span>{ref.sourceLabel}</span>
                         </Link>
                       ) : ref.url ? (
-                        <a key={evidenceKey(ref, index)} href={ref.url} target="_blank" rel="noreferrer" className="kg-evidence-link">
+                        <a key={ref.articleId ?? ref.id ?? ref.url ?? ref.title} href={ref.url} target="_blank" rel="noreferrer" className="kg-evidence-link">
                           <strong>{ref.title}</strong>
                           <span>{ref.sourceLabel}</span>
                         </a>
                       ) : (
-                        <div key={evidenceKey(ref, index)} className="kg-evidence-link">
+                        <div key={ref.articleId ?? ref.id ?? ref.url ?? ref.title} className="kg-evidence-link">
                           <strong>{ref.title}</strong>
                           <span>{ref.sourceLabel}</span>
                         </div>

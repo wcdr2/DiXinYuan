@@ -1,38 +1,45 @@
 import { notFound } from "next/navigation";
 import { IndustryChainAtlas } from "@/components/industry-chain-atlas";
-import { getRuntimeIndustryChainDataset } from "@/lib/backend-data";
-import { formatDate, isLocale } from "@/lib/data";
-import { getDictionary } from "@/lib/site";
+import { getIndustryChainAnalysis } from "@/lib/industry-chain-runtime";
+import { isLocale } from "@/lib/data";
+import { getArticleHref } from "@/lib/site";
+import { dateInTaipei } from "@/lib/news-insights";
+import "./industry-chain.css";
 
-interface IndustryChainPageProps {
-  params: Promise<{ lang: string }>;
-}
+export const dynamic = "force-dynamic";
 
-export default async function IndustryChainPage({ params }: IndustryChainPageProps) {
+export default async function IndustryChainPage({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params;
+  if (!isLocale(lang)) notFound();
 
-  if (!isLocale(lang)) {
-    notFound();
-  }
-
-  const locale = lang;
-  const dict = getDictionary(locale);
-  const dataset = await getRuntimeIndustryChainDataset();
-
-  return (
-    <div className="chain-page chain-page--atlas">
-      <div className="chain-page__topbar">
-        <div className="shell chain-page__topbar-inner">
-          <div>
-            <p>{dict.nav.industryChain}</p>
-            <span>{locale === "zh" ? "全屏产业链架构、组成与趋势研判" : "Full-screen industry architecture and trend review"}</span>
-          </div>
-          <time dateTime={dataset.updatedAt}>{formatDate(locale, dataset.updatedAt)}</time>
-        </div>
-      </div>
-      <div className="shell chain-page__atlas-shell">
-        <IndustryChainAtlas locale={locale} dataset={dataset} />
-      </div>
-    </div>
+  const { dataset, catalog, revision, status } = await getIndustryChainAnalysis();
+  const ids = new Set([
+    ...dataset.stages.flatMap((stage) => stage.articleIds),
+    ...dataset.evidenceArticles.map((a) => a.id),
+  ]);
+  const evidence = Object.fromEntries(
+    dataset.evidenceArticles.map((a) => [
+      a.id,
+      {
+        title: a.title,
+        source: a.sourceName,
+        date: dateInTaipei(a.publishedAt),
+        href: getArticleHref(lang, a),
+        external: false,
+      },
+    ]),
   );
+  for (const a of catalog) {
+    if (!ids.has(a.id)) continue;
+    const external = /^https?:\/\//i.test(a.originalUrl ?? "");
+    evidence[a.id] = {
+      title: a.title,
+      source: a.sourceName,
+      date: dateInTaipei(a.publishedAt),
+      href: external ? a.originalUrl : getArticleHref(lang, a),
+      external,
+    };
+  }
+  return <IndustryChainAtlas locale={lang} dataset={dataset} evidence={evidence}
+    revision={revision} status={status} catalogSize={catalog.length} />;
 }

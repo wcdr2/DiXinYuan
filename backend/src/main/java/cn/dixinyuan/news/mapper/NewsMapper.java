@@ -9,24 +9,7 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 public interface NewsMapper extends BaseMapper<NewsEntity> {
-  @Select("""
-      <script>
-      SELECT
-        n.news_code AS id,
-        n.slug AS slug,
-        v.title AS title,
-        v.summary AS summary,
-        v.cover_image AS coverImage,
-        s.name AS sourceName,
-        v.source_url AS sourceUrl,
-        v.original_url AS originalUrl,
-        v.published_at AS publishedAt,
-        v.language AS language,
-        v.category AS category,
-        v.keywords_json AS keywordsJson,
-        v.region_tags_json AS regionTagsJson,
-        v.is_guangxi_related AS isGuangxiRelated,
-        v.entity_ids_json AS entityIdsJson
+  String VISIBLE_ARTICLES = """
       FROM news n
       JOIN news_versions v ON n.current_version_id = v.id
       JOIN sources s ON n.source_id = s.id
@@ -50,6 +33,29 @@ public interface NewsMapper extends BaseMapper<NewsEntity> {
           OR v.summary LIKE '%数字孪生%'
           OR v.summary LIKE '%智慧城市%'
         )
+      """;
+
+  @Select("""
+      <script>
+      SELECT
+        n.news_code AS id,
+        n.last_seen_at AS lastSeenAt,
+        n.slug AS slug,
+        v.title AS title,
+        v.summary AS summary,
+        v.cover_image AS coverImage,
+        s.source_code AS sourceId,
+        s.name AS sourceName,
+        v.source_url AS sourceUrl,
+        v.original_url AS originalUrl,
+        v.published_at AS publishedAt,
+        v.language AS language,
+        v.category AS category,
+        v.keywords_json AS keywordsJson,
+        v.region_tags_json AS regionTagsJson,
+        v.is_guangxi_related AS isGuangxiRelated,
+        v.entity_ids_json AS entityIdsJson
+      """ + VISIBLE_ARTICLES + """
       <if test="category != null and category != '' and category != 'all'">
         AND v.category = #{category}
       </if>
@@ -61,6 +67,14 @@ public interface NewsMapper extends BaseMapper<NewsEntity> {
       </if>
       <if test="guangxi != null and guangxi == 'only'">
         AND v.is_guangxi_related = 1
+      </if>
+      <if test="language != null and language != '' and language != 'all'">
+        AND v.language = #{language}
+      </if>
+      <if test="keywordTerms != null and !keywordTerms.isEmpty()">
+        AND (<foreach collection="keywordTerms" item="term" separator=" OR ">
+          JSON_CONTAINS(LOWER(CAST(v.keywords_json AS CHAR)), JSON_QUOTE(#{term}))
+        </foreach>)
       </if>
       <if test="query != null and query != ''">
         AND (
@@ -81,6 +95,8 @@ public interface NewsMapper extends BaseMapper<NewsEntity> {
       @Param("source") String source,
       @Param("region") String region,
       @Param("guangxi") String guangxi,
+      @Param("language") String language,
+      @Param("keywordTerms") List<String> keywordTerms,
       @Param("sortDirection") String sortDirection,
       @Param("limit") int limit,
       @Param("offset") int offset,
@@ -90,29 +106,7 @@ public interface NewsMapper extends BaseMapper<NewsEntity> {
   @Select("""
       <script>
       SELECT COUNT(*)
-      FROM news n
-      JOIN news_versions v ON n.current_version_id = v.id
-      JOIN sources s ON n.source_id = s.id
-      WHERE v.published_at &gt;= #{minPublishedAt}
-        AND v.published_at &lt;= #{maxPublishedAt}
-        AND s.active = 1
-        AND s.whitelist_entity_id IS NOT NULL
-        AND s.whitelist_entity_id &lt;&gt; ''
-        AND v.url_status = 'accessible'
-        AND (
-          v.summary LIKE '%地球信息科学%'
-          OR v.summary LIKE '%遥感%'
-          OR v.summary LIKE '%测绘%'
-          OR v.summary LIKE '%GIS%'
-          OR v.summary LIKE '%北斗%'
-          OR v.summary LIKE '%空天信息%'
-          OR v.summary LIKE '%实景三维%'
-          OR v.summary LIKE '%时空智能%'
-          OR v.summary LIKE '%自然资源数字化%'
-          OR v.summary LIKE '%低空遥感%'
-          OR v.summary LIKE '%数字孪生%'
-          OR v.summary LIKE '%智慧城市%'
-        )
+      """ + VISIBLE_ARTICLES + """
       <if test="category != null and category != '' and category != 'all'">
         AND v.category = #{category}
       </if>
@@ -124,6 +118,14 @@ public interface NewsMapper extends BaseMapper<NewsEntity> {
       </if>
       <if test="guangxi != null and guangxi == 'only'">
         AND v.is_guangxi_related = 1
+      </if>
+      <if test="language != null and language != '' and language != 'all'">
+        AND v.language = #{language}
+      </if>
+      <if test="keywordTerms != null and !keywordTerms.isEmpty()">
+        AND (<foreach collection="keywordTerms" item="term" separator=" OR ">
+          JSON_CONTAINS(LOWER(CAST(v.keywords_json AS CHAR)), JSON_QUOTE(#{term}))
+        </foreach>)
       </if>
       <if test="query != null and query != ''">
         AND (
@@ -142,6 +144,8 @@ public interface NewsMapper extends BaseMapper<NewsEntity> {
       @Param("source") String source,
       @Param("region") String region,
       @Param("guangxi") String guangxi,
+      @Param("language") String language,
+      @Param("keywordTerms") List<String> keywordTerms,
       @Param("minPublishedAt") LocalDateTime minPublishedAt,
       @Param("maxPublishedAt") LocalDateTime maxPublishedAt);
 
@@ -149,10 +153,12 @@ public interface NewsMapper extends BaseMapper<NewsEntity> {
       <script>
       SELECT
         n.news_code AS id,
+        n.last_seen_at AS lastSeenAt,
         n.slug AS slug,
         v.title AS title,
         v.summary AS summary,
         v.cover_image AS coverImage,
+        s.source_code AS sourceId,
         s.name AS sourceName,
         v.source_url AS sourceUrl,
         v.original_url AS originalUrl,
@@ -163,29 +169,7 @@ public interface NewsMapper extends BaseMapper<NewsEntity> {
         v.region_tags_json AS regionTagsJson,
         v.is_guangxi_related AS isGuangxiRelated,
         v.entity_ids_json AS entityIdsJson
-      FROM news n
-      JOIN news_versions v ON n.current_version_id = v.id
-      JOIN sources s ON n.source_id = s.id
-      WHERE v.published_at &gt;= #{minPublishedAt}
-        AND v.published_at &lt;= #{maxPublishedAt}
-        AND s.active = 1
-        AND s.whitelist_entity_id IS NOT NULL
-        AND s.whitelist_entity_id &lt;&gt; ''
-        AND v.url_status = 'accessible'
-        AND (
-          v.summary LIKE '%地球信息科学%'
-          OR v.summary LIKE '%遥感%'
-          OR v.summary LIKE '%测绘%'
-          OR v.summary LIKE '%GIS%'
-          OR v.summary LIKE '%北斗%'
-          OR v.summary LIKE '%空天信息%'
-          OR v.summary LIKE '%实景三维%'
-          OR v.summary LIKE '%时空智能%'
-          OR v.summary LIKE '%自然资源数字化%'
-          OR v.summary LIKE '%低空遥感%'
-          OR v.summary LIKE '%数字孪生%'
-          OR v.summary LIKE '%智慧城市%'
-        )
+      """ + VISIBLE_ARTICLES + """
         AND (
           n.news_code = #{value}
           OR n.slug = #{value}
@@ -199,4 +183,20 @@ public interface NewsMapper extends BaseMapper<NewsEntity> {
       @Param("value") String value,
       @Param("minPublishedAt") LocalDateTime minPublishedAt,
       @Param("maxPublishedAt") LocalDateTime maxPublishedAt);
+
+  // The total and the newest three entries are read in the same database statement.
+  @Select("""
+      <script>
+      SELECT n.news_code AS id, n.slug, v.title, v.published_at AS publishedAt,
+             v.original_url AS originalUrl, COUNT(*) OVER () AS total
+      """ + VISIBLE_ARTICLES + """
+        AND s.source_code = #{code}
+      ORDER BY v.published_at DESC, n.id DESC
+      LIMIT 3
+      </script>
+      """)
+  List<SourceHeadline> selectSourceHeadlines(@Param("code") String code,
+      @Param("minPublishedAt") LocalDateTime minPublishedAt, @Param("maxPublishedAt") LocalDateTime maxPublishedAt);
+
+  record SourceHeadline(String id, String slug, String title, LocalDateTime publishedAt, String originalUrl, long total) {}
 }

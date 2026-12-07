@@ -9,7 +9,7 @@ import cn.dixinyuan.news.mapper.CrawlRunSourceMapper;
 import cn.dixinyuan.news.mapper.SourceMapper;
 import cn.dixinyuan.news.support.TimeSupport;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import java.util.Comparator;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -34,15 +34,20 @@ public class LogQueryService {
   }
 
   public List<CrawlLogDto> latest() {
-    CrawlRunEntity latestRun = crawlRunMapper.selectList(new LambdaQueryWrapper<CrawlRunEntity>())
-        .stream()
-        .max(Comparator.comparing(CrawlRunEntity::getStartedAt))
-        .orElse(null);
-    if (latestRun == null) {
-      return List.of();
-    }
-    List<CrawlRunSourceEntity> rows = crawlRunSourceMapper.selectList(
-        new LambdaQueryWrapper<CrawlRunSourceEntity>().eq(CrawlRunSourceEntity::getCrawlRunId, latestRun.getId()));
+    CrawlRunEntity run = latestRun();
+    return run == null ? List.of() : forRun(run.getId());
+  }
+
+  public CrawlRunEntity latestRun() {
+    return crawlRunMapper.selectOne(new LambdaQueryWrapper<CrawlRunEntity>()
+        .orderByDesc(CrawlRunEntity::getStartedAt, CrawlRunEntity::getId).last("LIMIT 1"));
+  }
+
+  public List<CrawlLogDto> forRun(long runId) {
+    List<CrawlRunSourceEntity> rows = crawlRunSourceMapper.selectList(new LambdaQueryWrapper<CrawlRunSourceEntity>()
+        .eq(CrawlRunSourceEntity::getCrawlRunId, runId)
+        .orderByAsc(CrawlRunSourceEntity::getId));
+    if (rows.isEmpty()) return List.of();
     Map<Long, SourceEntity> sources = sourceMapper.selectBatchIds(
             rows.stream().map(CrawlRunSourceEntity::getSourceId).collect(Collectors.toSet()))
         .stream()
@@ -64,9 +69,18 @@ public class LogQueryService {
               row.getDuplicateCount(),
               coverageLabel(row.getCoverageStatus()),
               diagnosticLabel(row.getErrorMessage()),
-              diagnosticLabel(row.getNote()));
+              diagnosticLabel(row.getNote()), row.getStatus(), reasonCode(row.getErrorMessage()));
         })
         .toList();
+  }
+
+  private static String reasonCode(String error) {
+    if (error == null || error.isBlank()) return "";
+    String value = error.toLowerCase(Locale.ROOT);
+    if (value.contains("unrecognized_name")) return "tls_unrecognized_name";
+    if (value.contains("timed out")) return "timeout";
+    if (value.contains("http error fetching url")) return "http_error";
+    return "source_error";
   }
 
   private static String statusLabel(String status) {

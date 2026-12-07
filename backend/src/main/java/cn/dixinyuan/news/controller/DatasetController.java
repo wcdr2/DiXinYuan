@@ -1,7 +1,10 @@
 package cn.dixinyuan.news.controller;
 
 import cn.dixinyuan.news.service.DatasetQueryService;
+import cn.dixinyuan.news.service.KnowledgeGraphService;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -10,9 +13,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/datasets")
 public class DatasetController {
   private final DatasetQueryService datasetQueryService;
+  private final KnowledgeGraphService graphs;
 
-  public DatasetController(DatasetQueryService datasetQueryService) {
+  public DatasetController(DatasetQueryService datasetQueryService, KnowledgeGraphService graphs) {
     this.datasetQueryService = datasetQueryService;
+    this.graphs = graphs;
   }
 
   @GetMapping("/summary")
@@ -36,7 +41,9 @@ public class DatasetController {
   }
 
   @GetMapping("/knowledge-graph")
-  public JsonNode knowledgeGraph() {
-    return datasetQueryService.latest("knowledge-graph");
+  public ResponseEntity<JsonNode> knowledgeGraph() throws java.io.IOException {
+    JsonNode snapshot = graphs.current();
+    return ResponseEntity.ok().cacheControl(CacheControl.noCache())
+        .eTag(snapshot.path("revision").asText()).body(snapshot);
   }
 }

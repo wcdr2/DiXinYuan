@@ -1,211 +1,77 @@
-﻿import Link from "next/link";
+import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArticleCard } from "@/components/article-card";
-import { formatDate, getArticles, isLocale } from "@/lib/data";
 import { getRuntimeArticleBySlug, getRuntimeRelatedArticles } from "@/lib/backend-data";
-import {
-  categoryLabels,
-  getArticleRouteSegment,
-  getCoverSurface,
-  getDictionary,
-  getSourceAccessUrls,
-  withLocale,
-} from "@/lib/site";
+import { isLocale } from "@/lib/data";
+import { articleTopics, newsDate, newsExcerpt, newsHref, newsSources, newsTime } from "@/lib/news-archive";
+import { categoryLabels, getArticleHref } from "@/lib/site";
+import type { Article, Locale } from "@/lib/types";
 
-interface NewsDetailProps {
-  params: Promise<{ lang: string; slug: string }>;
-}
+export const dynamic = "force-dynamic";
 
-function getReadableUrl(value: string) {
-  try {
-    const parsed = new URL(value);
-    const label = `${parsed.hostname}${parsed.pathname}${parsed.search}`.replace(/\/+$/, "");
-    return label.length > 72 ? `${label.slice(0, 69)}…` : label;
-  } catch {
-    return value;
-  }
-}
-
-export function generateStaticParams() {
-  return getArticles().flatMap((article) =>
-    Array.from(new Set([article.id, getArticleRouteSegment(article)])).flatMap((slug) => [
-      { lang: "zh", slug },
-      { lang: "en", slug },
-    ]),
-  );
-}
-
-export default async function NewsDetailPage({ params }: NewsDetailProps) {
-  const { lang, slug } = await params;
-
-  if (!isLocale(lang)) {
-    notFound();
-  }
-
-  const article = await getRuntimeArticleBySlug(slug);
-  if (!article) {
-    notFound();
-  }
-
-  const dict = getDictionary(lang);
+async function RelatedStories({ article, locale, returnTo }: { article: Article; locale: Locale; returnTo: string }) {
   const related = await getRuntimeRelatedArticles(article);
-  const cover = getCoverSurface(article.coverImage);
-  const sourceAccess = getSourceAccessUrls(article.originalUrl, article.sourceUrl);
-  const detailLabels =
-    lang === "zh"
-      ? {
-          source: "来源机构",
-          language: "语言",
-          region: "地区",
-          original: "原始网页",
-          site: "来源站点",
-          published: "发布时间",
-          evidence: "来源说明",
-        }
-      : {
-          source: "Source",
-          language: "Language",
-          region: "Region",
-          original: "Original page",
-          site: "Source site",
-          published: "Published",
-          evidence: "Evidence",
-        };
+  const topics = articleTopics(article);
+  if (!related.length && !topics.length) return null;
+  const zh = locale === "zh";
+  return <section className="nr-related">
+    <header><h2>{zh ? "相关报道" : "Related reporting"}</h2>
+      {topics[0] && <Link href={newsHref(locale, { keyword: topics[0].id })}>{zh ? "更多" : "More"} · {topics[0].label} ↗</Link>}
+    </header>
+    {related.map(item => {
+      const match = articleTopics(item).find(t => topics.some(a => a.id === t.id));
+      return <div className="nr-relation" key={item.id}>
+        <span>{match ? (zh ? "同主题" : "Topic") + " · " + match.label : (zh ? "共同关联主体" : "Shared entity")}</span>
+        <h3><Link href={getArticleHref(locale,item) + "?returnTo=" + encodeURIComponent(returnTo)}>{item.title}</Link></h3>
+        <small>{item.sourceName} · <time className="nr-figures" dateTime={item.publishedAt}>{newsDate(locale,item.publishedAt)}</time></small></div>;
+    })}
+  </section>;
+}
 
-  return (
-    <div className="shell page-stack">
-      <article className="detail-hero card-panel detail-hero--polished">
-        <div className={`detail-cover ${cover.className}`} style={cover.style}>
-          <div className="detail-cover__wash" aria-hidden="true" />
-          <div className="detail-cover__caption">
-            <span className={`category-pill category-pill--${article.category}`}>
-              {categoryLabels[lang][article.category]}
-            </span>
-            <strong>{article.sourceName}</strong>
-            <small>{formatDate(lang, article.publishedAt)}</small>
-          </div>
-        </div>
-        <div className="detail-copy">
-          <div className="article-meta-row article-meta-row--detail">
-            <span className={`category-pill category-pill--${article.category}`}>
-              {categoryLabels[lang][article.category]}
-            </span>
-            <span>{formatDate(lang, article.publishedAt)}</span>
-            <span>{article.language.toUpperCase()}</span>
-          </div>
-          <h1>{article.title}</h1>
-          <p className="detail-summary">{article.summary}</p>
-          <div className="detail-link-ribbon">
-            <div className="detail-link-ribbon__item">
-              <span className="detail-label">{detailLabels.original}</span>
-              <a href={sourceAccess.primaryUrl} className="detail-source-link" target="_blank" rel="noreferrer noopener">
-                {getReadableUrl(sourceAccess.primaryUrl)}
-              </a>
-            </div>
-            <div className="detail-link-ribbon__item">
-              <span className="detail-label">{detailLabels.site}</span>
-              <a href={article.sourceUrl} className="detail-source-site" target="_blank" rel="noreferrer noopener">
-                {getReadableUrl(article.sourceUrl)}
-              </a>
-            </div>
-          </div>
-          <div className="detail-meta-grid">
-            <div>
-              <span className="detail-label">{detailLabels.source}</span>
-              <strong>{article.sourceName}</strong>
-            </div>
-            <div>
-              <span className="detail-label">{detailLabels.language}</span>
-              <strong>{article.language.toUpperCase()}</strong>
-            </div>
-            <div>
-              <span className="detail-label">{detailLabels.region}</span>
-              <strong>{article.regionTags.join(" / ")}</strong>
-            </div>
-            <div>
-              <span className="detail-label">{detailLabels.published}</span>
-              <strong>{formatDate(lang, article.publishedAt)}</strong>
-            </div>
-          </div>
-          <div className="hero-actions hero-actions--detail">
-            <a href={sourceAccess.primaryUrl} className="button-primary" target="_blank" rel="noreferrer noopener">
-              {dict.cards.sourceLink}
-            </a>
-            <Link href={withLocale(lang, "/news")} className="button-secondary">
-              {dict.cards.allNews}
-            </Link>
-          </div>
-        </div>
-      </article>
-
-      <section className="detail-grid">
-        <div className="card-panel rich-panel card-panel--soft detail-evidence-panel">
-          <p className="section-kicker">{detailLabels.evidence}</p>
-          <h2>{dict.sections.evidence}</h2>
-          <p className="detail-panel-note">{article.summary}</p>
-          <ul className="detail-points">
-            <li>{article.sourceName}</li>
-            <li>{formatDate(lang, article.publishedAt)}</li>
-            <li>{categoryLabels[lang][article.category]}</li>
-            <li>{article.regionTags.join(" / ")}</li>
-          </ul>
-        </div>
-        <aside className="sidebar-stack">
-          <section className="card-panel card-panel--soft detail-source-card">
-            <p className="section-kicker">{detailLabels.original}</p>
-            <strong>{article.sourceName}</strong>
-            <a href={sourceAccess.primaryUrl} className="detail-source-link" target="_blank" rel="noreferrer noopener">
-              {getReadableUrl(sourceAccess.primaryUrl)}
-            </a>
-            <a href={article.sourceUrl} className="text-link text-link--muted" target="_blank" rel="noreferrer noopener">
-              {detailLabels.site}
-            </a>
-            {sourceAccess.backupUrl ? (
-              <a href={sourceAccess.backupUrl} className="text-link text-link--muted" target="_blank" rel="noreferrer noopener">
-                {lang === "zh" ? "镜像访问" : "Mirror"}
-              </a>
-            ) : null}
-          </section>
-          <section className="card-panel card-panel--soft">
-            <p className="section-kicker">{dict.sections.keywordInsight}</p>
-            <div className="keyword-row keyword-row--stacked">
-              {article.keywords.map((keyword) => (
-                <Link key={keyword} href={withLocale(lang, `/news?query=${encodeURIComponent(keyword)}`)} className="keyword-pill">
-                  {keyword}
-                </Link>
-              ))}
-            </div>
-          </section>
-          <section className="card-panel card-panel--soft">
-            <p className="section-kicker">{detailLabels.region}</p>
-            <div className="keyword-row keyword-row--stacked">
-              {article.regionTags.map((region) => (
-                <span key={region} className="keyword-pill keyword-pill--region">
-                  {region}
-                </span>
-              ))}
-            </div>
-          </section>
-        </aside>
+export default async function NewsDetailPage({ params, searchParams }: {
+  params: Promise<{ lang: string; slug: string }>; searchParams: Promise<{ returnTo?: string | string[] }>;
+}) {
+  const [{ lang, slug }, search] = await Promise.all([params, searchParams]);
+  if (!isLocale(lang)) notFound();
+  const article = await getRuntimeArticleBySlug(slug);
+  if (!article) notFound();
+  const zh = lang === "zh";
+  const raw = search.returnTo;
+  const back = typeof raw === "string" && /^\/(zh|en)\/(?:news|word-cloud)(?:[?#]|$)/.test(raw) ? raw.replace(/^\/(zh|en)\//, "/" + lang + "/") : newsHref(lang);
+  const backLabel = back.startsWith("/" + lang + "/word-cloud")
+    ? (zh ? "返回词云" : "Back to word atlas")
+    : (zh ? "返回新闻列表" : "Back to news");
+  const { original, site, archive } = newsSources(article);
+  const domain = (original || site) && new URL(original || site).hostname.replace(/^www\./, "");
+  const topics = articleTopics(article);
+  return <div className="nr-wrap nr-detail">
+    <nav className="nr-back"><Link href={back}>← {backLabel}</Link></nav>
+    <div className="nr-detail-grid"><article className="nr-reading">
+      <div className="nr-byline"><span className={"nr-category nr-" + article.category}>{categoryLabels[lang][article.category]}</span>
+        <time className="nr-figures" dateTime={article.publishedAt}>{newsDate(lang,article.publishedAt)}</time>
+        <span>{article.language === "zh" ? "中文" : "English"}</span>
+      </div>
+      <h1 lang={article.language}>{article.title}</h1>
+      <div className="nr-credit"><strong>{article.sourceName}</strong><span className="nr-figures">{zh ? "发布于" : "Published at"} {newsTime(article.publishedAt)} (UTC+8)</span></div>
+      <section className="nr-abstract"><h2 className="nr-section-title">{zh ? "新闻摘要" : "News summary"}</h2>
+        <p lang={article.language}>{newsExcerpt(article.summary) || (zh ? "请前往原文阅读。" : "Read the original article for details.")}</p></section>
+      {topics.length > 0 && <section className="nr-detail-topics"><h2>{zh ? "相关主题" : "Topics"}</h2><div className="nr-chips">
+        {topics.map(t => <Link key={t.id} href={newsHref(lang,{keyword:t.id})}>{t.label}</Link>)}</div></section>}
+    </article>
+    <aside className="nr-detail-aside">
+      <section className="nr-evidence"><h2 className="nr-section-title">{zh ? "原文与来源" : "Original reporting"}</h2>
+        <p>{zh ? "刊载来源" : "Published by"}</p><strong>{article.sourceName}</strong>
+        {domain && <span className="nr-domain">{domain}</span>}
+        {original && <a className="nr-read-original" href={original} target="_blank" rel="noopener noreferrer">{zh ? "阅读原文" : "Read original"} <span>↗</span></a>}
+        <div className="nr-source-links">{site && <a href={site} target="_blank" rel="noopener noreferrer">{zh ? "来源网站" : "Source website"} ↗</a>}
+          {archive && <a href={archive} target="_blank" rel="noopener noreferrer">{zh ? "网页存档" : "Web archive"} ↗</a>}</div>
       </section>
-
-      <section className="section-block">
-        <div className="section-heading-row">
-          <div>
-            <p className="section-kicker">{dict.sections.related}</p>
-            <h2>{dict.sections.related}</h2>
-          </div>
-        </div>
-        {related.length > 0 ? (
-          <div className="news-grid">
-            {related.map((item) => (
-              <ArticleCard key={item.id} article={item} locale={lang} />
-            ))}
-          </div>
-        ) : (
-          <div className="card-panel empty-panel">{dict.empty.related}</div>
-        )}
-      </section>
-    </div>
-  );
+      <section className="nr-facts"><h2>{zh ? "报道信息" : "Article information"}</h2><dl>
+        <div><dt>{zh ? "地区标签" : "Region"}</dt><dd>{article.regionTags.join(" · ") || (zh ? "未确定" : "Unspecified")}</dd></div>
+        {article.lastSeenAt && <div><dt>{zh ? "最近采集" : "Last collected"}</dt><dd className="nr-figures">{newsDate(lang,article.lastSeenAt)} {newsTime(article.lastSeenAt)}</dd></div>}
+        {article.entityIds.length > 0 && <div><dt>{zh ? "关联主体" : "Linked entities"}</dt><dd className="nr-figures">{article.entityIds.length}</dd></div>}
+      </dl></section>
+    </aside></div>
+    <Suspense fallback={null}><RelatedStories article={article} locale={lang} returnTo={back} /></Suspense>
+  </div>;
 }

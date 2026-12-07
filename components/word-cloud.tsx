@@ -1,3 +1,4 @@
+import { wordNewsHref } from "@/lib/news-insights";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { getDictionary, withLocale } from "@/lib/site";
@@ -324,7 +325,7 @@ export function WordCloud({
           return (
             <Link
               key={`${item.category}-${item.term}`}
-              href={withLocale(locale, `/news?query=${encodeURIComponent(item.term)}`)}
+              href={wordNewsHref(locale, item)}
               className={`word-chip word-chip--${variant} word-chip--${level}`}
               style={style}
               title={`${item.term} · ${item.articleCount} ${dict.wordCloud.articleCount}`}

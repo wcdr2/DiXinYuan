@@ -363,11 +363,12 @@ public class SourceCrawlerService {
   private CrawledArticleCandidate parseHtmlArticle(SourceEntity source, JsonNode rule, String url, LocalDateTime dateHint) {
     try {
       Document doc = connect(url).get();
-      String title = firstText(
+      String title = chooseArticleTitle(source.getName(),
           selectFirst(doc, rule.path("titleSelectors")),
           meta(doc, "ArticleTitle"),
           meta(doc, "og:title"),
           doc.selectFirst("h1") == null ? "" : doc.selectFirst("h1").text(),
+          doc.selectFirst(".article-title, .article_title, .news-title, .news_title, .content .title, .detail .title, .title") == null ? "" : doc.selectFirst(".article-title, .article_title, .news-title, .news_title, .content .title, .detail .title, .title").text(),
           doc.title());
       String bodyText = NewsBodyTextSupport.extractBodyText(doc);
       String summary = NewsBodyTextSupport.chooseSummaryFromBodyText(bodyText);
@@ -414,6 +415,14 @@ public class SourceCrawlerService {
     } catch (Exception ignored) {
       return null;
     }
+  }
+
+  static String chooseArticleTitle(String sourceName, String... candidates) {
+    for (String candidate : candidates) {
+      String value = NewsCleaningService.cleanTitle(candidate, sourceName);
+      if (value.length() >= 6 && !value.equals(sourceName) && !value.matches("[0-9年月日./\\s-]+")) return value;
+    }
+    return "";
   }
 
   private List<LinkCandidate> selectLinks(SourceEntity source, JsonNode rule, Document doc, String pageUrl, int limit) {

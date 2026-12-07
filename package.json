@@ -5,10 +5,11 @@
   "scripts": {
     "dev": "next dev",
     "build:app": "next build",
-    "build": "npm run data:refresh && npm run audit:project && npm run build:app",
+    "build": "npm run audit:project && npm run build:app",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "data:refresh": "node scripts/update-datasets.mjs",
+    "data:snapshot": "node scripts/export-public-snapshot.mjs",
     "audit:project": "node scripts/check-project.mjs",
     "news:audit": "node scripts/audit-strict-news.js",
     "news:strip-added-keywords": "node scripts/strip-added-summary-keywords.js",
@@ -22,7 +23,8 @@
     "news:update-domestic-sources": "node scripts/update-domestic-priority-source-rules.js",
     "news:restore-cleanup-audit": "node scripts/restore-news-from-cleanup-audit.js",
     "news:refresh-snapshots": "node scripts/refresh-db-snapshots.js",
-    "validate": "npm run data:refresh && npm run typecheck && npm run audit:project && npm run build:app"
+    "test": "node --test scripts/test-news-insights.cjs scripts/test-industry-chain-model.mjs scripts/test-project-overview.cjs scripts/test-ai-site-facts.cjs",
+    "validate": "npm test && npm run typecheck && npm run build"
   },
   "dependencies": {
     "echarts": "^5.5.1",

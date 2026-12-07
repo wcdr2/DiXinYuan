@@ -62,6 +62,17 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource><directory>src/main/resources</directory></resource>
+      <resource>
+        <directory>../datasets/generated</directory><targetPath>graph</targetPath>
+        <includes><include>knowledge-graph.json</include></includes>
+      </resource>
+      <resource>
+        <directory>../datasets/config</directory><targetPath>config</targetPath>
+        <includes><include>keyword-aliases.json</include></includes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>

@@ -1,4 +1,5 @@
-﻿import articles from "@/datasets/generated/articles.json";
+﻿import { dateInTaipei, keywordIdentity } from "@/lib/news-insights";
+import articles from "@/datasets/generated/articles.json";
 import graph from "@/datasets/generated/knowledge-graph.json";
 import industryChain from "@/datasets/generated/industry-chain.json";
 import logs from "@/datasets/generated/logs.json";
@@ -87,17 +88,25 @@ export interface ArticleFilters {
   region?: string;
   guangxi?: "all" | "only";
   sort?: "latest" | "oldest";
+  from?: string;
+  to?: string;
+  language?: string;
+  keyword?: string;
   page?: number;
   pageSize?: number;
 }
 
 export function filterArticles(filters: ArticleFilters): Article[] {
   const normalizedQuery = filters.query?.trim().toLowerCase();
-  const regionArticleIds =
-    filters.region && filters.region !== "all"
-      ? new Set(getMapDataset().regions.find((region) => region.id === filters.region)?.articleIds ?? [])
-      : null;
+  const regionTag = filters.region && filters.region !== "all"
+    ? (filters.region === "guangxi" ? "广西" : getMapDataset().regions.find(region => region.id === filters.region)?.name ?? filters.region)
+    : null;
   const results = getArticles().filter((article) => {
+    const date = dateInTaipei(article.publishedAt);
+    if (filters.from && date < filters.from) return false;
+    if (filters.to && date > filters.to) return false;
+    if (filters.language && filters.language !== "all" && article.language !== filters.language) return false;
+    if (filters.keyword && !article.keywords.some((term) => keywordIdentity(term).id === keywordIdentity(filters.keyword!).id)) return false;
     if (filters.category && filters.category !== "all" && article.category !== filters.category) {
       return false;
     }
@@ -106,7 +115,7 @@ export function filterArticles(filters: ArticleFilters): Article[] {
       return false;
     }
 
-    if (regionArticleIds && !regionArticleIds.has(article.id)) {
+    if (regionTag && !article.regionTags.includes(regionTag)) {
       return false;
     }
 
@@ -177,13 +186,14 @@ export function getRelatedArticles(article: Article): Article[] {
 
 export function rankRelatedArticles(article: Article, pool: Article[]): Article[] {
   const baseTime = new Date(article.publishedAt).getTime();
+  const topics = new Set(article.keywords.map(term => keywordIdentity(term).id));
+  const seenTitles = new Set([article.title.trim().toLowerCase()]);
 
   return pool
-    .filter((candidate) => candidate.id !== article.id)
+    .filter(candidate => candidate.id !== article.id && candidate.title.trim() !== candidate.sourceName.trim()
+      && !/^(?:[\d年月日./\s-]+)$|官方网站|欢迎访问/.test(candidate.title))
     .map((candidate) => {
-      const keywordScore = candidate.keywords.filter((keyword) =>
-        article.keywords.includes(keyword),
-      ).length;
+      const keywordScore = new Set(candidate.keywords.map(term => keywordIdentity(term).id).filter(id => topics.has(id))).size;
       const entityScore = candidate.entityIds.filter((entityId) =>
         article.entityIds.includes(entityId),
       ).length;
@@ -198,7 +208,7 @@ export function rankRelatedArticles(article: Article, pool: Article[]): Article[
 
       return {
         article: candidate,
-        score: keywordScore * 2.4 + entityScore * 3 + sameCategoryScore + guangxiScore + sameLanguageScore + timeScore,
+        score: keywordScore || entityScore ? keywordScore * 2.4 + entityScore * 3 + sameCategoryScore + guangxiScore + sameLanguageScore + timeScore : 0,
       };
     })
     .filter((entry) => entry.score > 0)
@@ -206,7 +216,13 @@ export function rankRelatedArticles(article: Article, pool: Article[]): Article[
       right.score - left.score ||
       right.article.publishedAt.localeCompare(left.article.publishedAt),
     )
-    .map((entry) => entry.article);
+    .map((entry) => entry.article)
+    .filter(candidate => {
+      const title = candidate.title.trim().toLowerCase();
+      if (seenTitles.has(title)) return false;
+      seenTitles.add(title);
+      return true;
+    });
 }
 
 export function formatDate(locale: Locale, value: string): string {

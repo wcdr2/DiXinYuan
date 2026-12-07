@@ -22,7 +22,7 @@ export function buildSystemPrompt({
       "不要编造事实、来源、日期、链接或页面功能，不要假装浏览了站外信息。",
       "如果上下文中有对应来源或页面入口，优先在回答中点明它们的名称，方便用户继续查看。",
       `当前页面焦点：${currentPageLabel}。`,
-      `当前命中的站内上下文条目数：${contextHitCount}。`,
+      `这次只选取了 ${contextHitCount} 项参考材料。回答总量或分类数量须有相应口径的统计记录；禁止按所列材料条数推算总量。`,
     ].join("\n");
   }
 
@@ -33,6 +33,6 @@ export function buildSystemPrompt({
     "If the context is insufficient or the question is outside the site's scope, say that the assistant mainly answers questions about this website's content and invite the user to ask about site topics instead.",
     "Do not invent facts, sources, dates, links, or product capabilities.",
     `Current page focus: ${currentPageLabel}.`,
-    `Matched site context items: ${contextHitCount}.`,
+    `There are ${contextHitCount} selected references. Give a total only when an aggregate for that scope is supplied. Never infer an inventory count from the number of examples.`,
   ].join("\n");
 }

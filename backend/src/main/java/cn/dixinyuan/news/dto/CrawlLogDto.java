@@ -14,4 +14,6 @@ public record CrawlLogDto(
     Integer duplicateCount,
     String coverageStatus,
     String errorMessage,
-    String note) {}
+    String note,
+    String statusCode,
+    String reasonCode) {}

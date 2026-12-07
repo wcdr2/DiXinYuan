@@ -9,6 +9,7 @@ public record ArticleDto(
     String summary,
     String coverImage,
     String sourceName,
+    String sourceId,
     String sourceUrl,
     String originalUrl,
     String publishedAt,
@@ -17,4 +18,5 @@ public record ArticleDto(
     List<String> keywords,
     List<String> regionTags,
     Boolean isGuangxiRelated,
-    List<String> entityIds) {}
+    List<String> entityIds,
+    String lastSeenAt) {}

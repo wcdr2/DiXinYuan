@@ -1,0 +1,8 @@
+[
+  {"id":"gis","label":"GIS","aliases":["gis","地理信息系统","geographic information system","geographic information systems"]},
+  {"id":"remote-sensing","label":"遥感","aliases":["遥感","remote sensing","remote-sensing"]},
+  {"id":"digital-twin","label":"数字孪生","aliases":["数字孪生","digital twin","digital twins"]},
+  {"id":"smart-city","label":"智慧城市","aliases":["智慧城市","smart city","smart cities"]},
+  {"id":"beidou","label":"北斗","aliases":["北斗","beidou","bei dou"]},
+  {"id":"geospatial","label":"地理空间","aliases":["geospatial","地理空间"]}
+]

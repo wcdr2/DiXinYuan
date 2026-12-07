@@ -1,5 +1,7 @@
 node_modules
 .next
+.next-validation
+.next-preview
 out
 dist
 coverage
@@ -20,7 +22,15 @@ artifacts/
 ppt-assets/
 image/
 data/generated
-datasets/generated
+datasets/generated/*
+!datasets/generated/articles.json
+!datasets/generated/sources.json
+!datasets/generated/logs.json
+!datasets/generated/summary.json
+!datasets/generated/map.json
+!datasets/generated/knowledge-graph.json
+!datasets/generated/word-cloud.json
+!datasets/generated/industry-chain.json
 datasets/config/backups
 scripts/generate_topic3_ppt*
 url_verification_report.json
@@ -28,3 +38,9 @@ url_verification_report.json
 .env.development.local
 .env.test.local
 .env.production.local
+.env
+/outputs/
+/服务器全部新闻-*.csv
+/服务器全部新闻-*.json
+/部署.md
+/状态.md

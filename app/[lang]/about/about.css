@@ -1,0 +1,1394 @@
+.site-frame:has(.project-about) > :is(.site-header, .site-footer, .ai-chat-widget) {
+  display: none;
+}
+
+.site-frame:has(.project-about) > main {
+  padding: 0;
+}
+
+.project-about {
+  color-scheme: dark;
+  --bg: #07191d;
+  --ink: #f1f6f2;
+  --dim: #b6c7c6;
+  --jade: #86ecd3;
+  --line: rgba(174,211,201,.26);
+  --nav: 64px;
+  --band: clamp(177px,22.7svh,230px);
+  --stage: clamp(480px,calc(100svh - var(--nav) - var(--band)),min(43vw,850px));
+  font-family: "Microsoft YaHei UI","Microsoft YaHei","PingFang SC",Arial,sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.project-about * {
+  box-sizing: border-box;
+}
+
+html:has(.project-about) {
+  scroll-behavior: smooth;
+  scroll-padding-top: 76px;
+}
+
+.project-about a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.project-about button,
+.project-about input {
+  font: inherit;
+}
+
+.project-about button {
+  color: inherit;
+  cursor: pointer;
+}
+
+.project-about button,
+.project-about a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.project-about a:focus-visible,
+.project-about button:focus-visible,
+.project-about input:focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 4px;
+}
+
+.project-about button {
+  border: 0;
+  background: none;
+}
+
+.project-about h1,
+.project-about h2,
+.project-about h3,
+.project-about p {
+  margin: 0;
+}
+
+.project-about button,
+.project-about svg {
+  flex-shrink: 0;
+}
+
+.project-about [hidden] {
+  display: none !important;
+}
+
+.project-about .skip {
+  position: fixed;
+  top: -70px;
+  left: 12px;
+  background: var(--jade);
+  color: #082221;
+  padding: 10px;
+  z-index: 20;
+}
+
+.project-about .skip:focus {
+  top: 8px;
+}
+
+.project-about .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  min-height: var(--nav);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.45vw;
+  padding: 0 clamp(24px,4.3vw,90px);
+  background: rgba(5,21,25,.97);
+  border-bottom: 1px solid #294044;
+}
+
+.project-about .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 13px;
+  white-space: nowrap;
+}
+
+.project-about .wordmark {
+  font: 700 clamp(22px,1.75vw,33px)/1 Georgia,"Times New Roman",serif;
+  letter-spacing: -.035em;
+}
+
+.project-about .wordmark span,
+.project-about .over em,
+.project-about .smallcap {
+  color: var(--jade);
+}
+
+.project-about .brand b {
+  border-left: 1px solid #758985;
+  padding-left: 12px;
+  font-size: clamp(12px,.95vw,18px);
+  letter-spacing: .025em;
+}
+
+.project-about .navlinks,
+.project-about .tools,
+.project-about .langs {
+  display: flex;
+  align-items: center;
+}
+
+.project-about .navlinks {
+  gap: clamp(11px,1.5vw,36px);
+  justify-content: center;
+}
+
+.project-about .navlinks a {
+  line-height: calc(var(--nav) - 2px);
+  position: relative;
+  white-space: nowrap;
+  font-size: clamp(12px,.94vw,17px);
+  font-weight: 600;
+  color: #d5dfdc;
+}
+
+.project-about .navlinks a:hover,
+.project-about .navlinks a[aria-current] {
+  color: var(--jade);
+}
+
+.project-about .navlinks a[aria-current]:after {
+  content: "";
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--jade);
+}
+
+.project-about .tools {
+  gap: 12px;
+}
+
+.project-about .langs {
+  border: 1px solid #416364;
+  border-radius: 18px;
+}
+
+.project-about .langs a {
+  border-radius: 18px;
+  font: 600 12px/1.3 Arial,"Microsoft YaHei",sans-serif;
+  padding: 5px 9px;
+  color: #a7b9b7;
+}
+
+.project-about .langs [aria-current=true] {
+  color: #f2fffb;
+  box-shadow: 0 0 0 1px #84c5b6 inset;
+  background: #152d2e;
+}
+
+.project-about .iconbtn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+}
+
+.project-about .icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.project-about .iconbtn .icon {
+  width: 21px;
+}
+
+.project-about .menubtn {
+  display: none;
+}
+
+.project-about .cover {
+  background: #051a20;
+  overflow: hidden;
+}
+
+.project-about .stage {
+  isolation: isolate;
+  position: relative;
+  height: var(--stage);
+  background: radial-gradient(ellipse at 20% 67%,#14333a,transparent 58%),#061a20;
+}
+
+.project-about .plate {
+  position: absolute;
+  z-index: -1;
+  height: 100%;
+  width: min(100%,calc(var(--stage) * 2.56));
+  right: 0;
+  bottom: 0;
+}
+
+.project-about .plate:before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 27%;
+  z-index: 1;
+  background: linear-gradient(90deg,#091e24,transparent);
+  pointer-events: none;
+}
+
+.project-about .relief,
+.project-about .lit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  transition: filter .35s;
+}
+
+.project-about .lit {
+  background: url("/imagery/project-about/guangxi-relief.webp") center/100% 100%;
+  opacity: 0;
+  transition: opacity .3s;
+  pointer-events: none;
+}
+
+.project-about .plate.is-focused .relief {
+  filter: brightness(.62) saturate(.8);
+}
+
+.project-about .plate.is-focused .lit {
+  opacity: 1;
+  filter: brightness(1.18);
+}
+
+.project-about .stage .copy {
+  pointer-events: none;
+  position: absolute;
+  left: 7%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38%;
+  max-width: 660px;
+  z-index: 2;
+}
+
+.project-about .copy a {
+  pointer-events: auto;
+}
+
+.project-about .folio,
+.project-about .over,
+.project-about .smallcap,
+.project-about .stepdetail strong {
+  font: 600 clamp(12px,.94vw,17px)/1.35 Georgia,"Times New Roman",serif;
+  letter-spacing: .085em;
+}
+
+.project-about .folio i {
+  color: var(--jade);
+  font-style: normal;
+}
+
+.project-about .sectname {
+  font-size: clamp(18px,1.6vw,27px);
+  font-weight: 650;
+  letter-spacing: .06em;
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.project-about .sectname:after {
+  content: "";
+  width: 29px;
+  height: 2px;
+  background: var(--jade);
+}
+
+.project-about h1 {
+  font-size: clamp(48px,min(4.57vw,7.8svh),87px);
+  font-weight: 750;
+  line-height: 1.12;
+  letter-spacing: .015em;
+  margin: clamp(16px,2.1svh,28px) 0 15px;
+  text-shadow: 0 3px 22px #05161a80;
+}
+
+.project-about h1 span {
+  display: block;
+}
+
+.project-about .copy h2 {
+  font-size: clamp(20px,min(1.85vw,3.6svh),33px);
+  font-weight: 650;
+  letter-spacing: .045em;
+}
+
+.project-about .deck {
+  font-size: clamp(14px,1.18vw,21px);
+  line-height: 1.65;
+  color: #d2e0de;
+  max-width: 25em;
+  margin-top: 12px;
+}
+
+.project-about .about-actions {
+  display: flex;
+  gap: 15px;
+  margin: clamp(16px,2.45svh,28px) 0;
+}
+
+.project-about .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  min-height: 44px;
+  padding: 10px 22px;
+  border-radius: 8px;
+  font-size: clamp(14px,1vw,18px);
+  font-weight: 650;
+  line-height: 1.25;
+  transition: transform .18s,background .18s,border-color .18s;
+}
+
+.project-about .btn b {
+  font: 600 18px/1 Arial;
+}
+
+.project-about .btn:hover {
+  transform: translateY(-2px);
+}
+
+.project-about .primary {
+  background: #81e9cb;
+  color: #092824;
+  border: 1px solid #8effde;
+}
+
+.project-about .primary:hover {
+  background: #a0f4dc;
+}
+
+.project-about .ghost {
+  border: 1px solid #80bcae;
+  background: #061a1ec4;
+  color: #e6f2ee;
+}
+
+.project-about .ghost:hover {
+  border-color: var(--jade);
+  background: #153335;
+}
+
+.project-about .traits {
+  display: flex;
+  font-size: clamp(12px,1.04vw,18px);
+  color: #d4e2dd;
+  align-items: center;
+}
+
+.project-about .traits span+span {
+  border-left: 1px solid #7e9391;
+  padding-left: 1.25em;
+  margin-left: 1.25em;
+}
+
+.project-about .map-controls {
+  position: absolute;
+  inset: 0;
+}
+
+.project-about .maplabel,
+.project-about .city {
+  position: absolute;
+  z-index: 2;
+  text-shadow: 0 1px 6px #000,0 1px 12px #001516;
+  background: transparent;
+  text-align: left;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.project-about .maplabel {
+  padding: 5px 4px;
+  font-size: clamp(13px,1.1vw,20px);
+  font-weight: 700;
+  transform: translate(-2%,-100%);
+  color: #e8f2ee;
+}
+
+.project-about .maplabel:after {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--jade);
+  margin: 0 0 3px 7px;
+}
+
+.project-about .city {
+  font-size: clamp(15px,1.55vw,27px);
+  font-weight: 700;
+  transform: translate(-50%,-100%);
+  padding: 4px 9px 12px;
+}
+
+.project-about .city:after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e7fff4;
+  border: 2px solid #81e9cd;
+  box-shadow: 0 0 0 3px #125b59,0 0 15px #6df7ce;
+}
+
+.project-about .city:hover,
+.project-about .maplabel:hover,
+.project-about .maplabel[aria-pressed=true],
+.project-about .city[aria-pressed=true] {
+  color: #99ffe3;
+}
+
+.project-about .city:hover:after,
+.project-about .city[aria-pressed=true]:after {
+  box-shadow: 0 0 0 6px #4cc8ad66,0 0 22px #c9ffe1;
+}
+
+.project-about .spatial-note {
+  position: absolute;
+  bottom: 12px;
+  right: 3.3%;
+  color: #c0ccc8;
+  font-size: 11px;
+  letter-spacing: .12em;
+}
+
+.project-about .inspector {
+  position: absolute;
+  right: 3%;
+  bottom: 6%;
+  width: min(320px,32vw);
+  z-index: 4;
+  background: rgba(6,30,34,.975);
+  border: 1px solid #6eac9e;
+  border-radius: 6px;
+  padding: 20px 37px 18px 19px;
+  box-shadow: 0 14px 44px #0010138a;
+}
+
+.project-about .inspector h3,
+.project-about dialog h2 {
+  margin: 6px 0 8px;
+}
+
+.project-about .inspector p,
+.project-about dialog p {
+  color: #bdcfcc;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+.project-about .inspector a,
+.project-about .dialog-link {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--jade);
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.project-about .dismiss {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  font: 25px/1 Arial;
+  color: #c1d8d1;
+}
+
+.project-about .smallcap {
+  font-size: 11px;
+}
+
+.project-about .data-band {
+  position: relative;
+  isolation: isolate;
+  height: var(--band);
+  padding: 9px 6.5% 35px;
+  background: linear-gradient(180deg,#071d24 0%,#0c272fdf 51%,#092026a8),url("/imagery/project-about/lijiang.webp") center 65%/cover;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.project-about .metric-head {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.project-about .metric-head span {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg,transparent,#99aaa5);
+}
+
+.project-about .metric-head span:last-child {
+  transform: rotate(180deg);
+}
+
+.project-about .metric-head h2 {
+  font-size: clamp(16px,1.27vw,23px);
+  letter-spacing: .12em;
+}
+
+.project-about .metrics {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  margin: clamp(15px,2.1svh,24px) 0 0;
+}
+
+.project-about .metric {
+  position: relative;
+  background: none;
+  line-height: 1;
+  padding: 0 4px;
+}
+
+.project-about .metric+.metric:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 12%;
+  height: 72%;
+  border-left: 1px solid #82928c;
+}
+
+.project-about .metric strong {
+  display: block;
+  font: 600 clamp(38px,min(3.75vw,6.5svh),68px)/.98 Georgia,"Times New Roman",serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: .012em;
+}
+
+.project-about .metric span {
+  display: block;
+  margin-top: 10px;
+  font-size: clamp(14px,1.15vw,20px);
+  color: #e1ece7;
+}
+
+.project-about .metric:hover strong {
+  color: var(--jade);
+}
+
+.project-about .down {
+  position: absolute;
+  left: calc(50% - 18px);
+  bottom: 5px;
+  width: 36px;
+  height: 29px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+}
+
+.project-about .down i {
+  width: 12px;
+  height: 12px;
+  transform: rotate(45deg);
+  border: solid var(--jade);
+  border-width: 0 1.5px 1.5px 0;
+}
+
+.project-about .down i+i {
+  margin-top: -7px;
+}
+
+.project-about .wrap {
+  max-width: 1640px;
+  width: 88%;
+  margin: 0 auto;
+}
+
+.project-about .chapter {
+  padding: clamp(54px,5.4vw,104px) 0;
+  position: relative;
+}
+
+.project-about .chapter+.chapter .wrap:before {
+  content: "";
+  position: absolute;
+  left: max(6%,calc((100% - 1640px)/2));
+  right: max(6%,calc((100% - 1640px)/2));
+  top: 0;
+  height: 1px;
+  background: var(--line);
+}
+
+.project-about .over {
+  font-size: clamp(12px,.95vw,16px);
+  letter-spacing: .07em;
+  color: #dae7e2;
+  display: flex;
+  align-items: baseline;
+  gap: .45em;
+}
+
+.project-about .over em {
+  font: normal 600 1.36em/1 Georgia,serif;
+}
+
+.project-about .chapter h2,
+.project-about .version h2 {
+  font-size: clamp(28px,2.65vw,51px);
+  line-height: 1.25;
+  letter-spacing: .01em;
+  margin: 14px 0 0;
+}
+
+.project-about .purpose-grid {
+  display: grid;
+  grid-template-columns: .85fr 1.8fr;
+  align-items: center;
+  gap: 6.4%;
+}
+
+.project-about .purpose-copy h2 {
+  font-size: clamp(34px,3.45vw,63px);
+  line-height: 1.23;
+}
+
+.project-about .rule {
+  width: 42px;
+  height: 3px;
+  background: var(--jade);
+  margin: 23px 0;
+}
+
+.project-about .bodycopy {
+  color: #c1d1cd;
+  font-size: clamp(15px,1.17vw,20px);
+  line-height: 1.85;
+  max-width: 26em;
+}
+
+.project-about .portal-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(12px,1.23vw,20px);
+}
+
+.project-about .portal {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: clamp(18px,2.2vw,35px) 22px;
+  border: 1px solid #355457;
+  border-radius: 8px;
+  background: linear-gradient(120deg,#10262a,#0a1e23);
+  min-height: clamp(90px,7.45vw,135px);
+  transition: border-color .2s,transform .2s;
+}
+
+.project-about .portal:hover {
+  border-color: var(--jade);
+  transform: translateY(-2px);
+}
+
+.project-about .portal>.icon,
+.project-about .aud .icon {
+  width: clamp(25px,2.15vw,39px);
+  height: auto;
+  color: var(--jade);
+}
+
+.project-about .portal strong,
+.project-about .aud strong {
+  display: block;
+  font-size: clamp(17px,1.43vw,25px);
+  letter-spacing: .02em;
+}
+
+.project-about .portal small,
+.project-about .aud small {
+  display: block;
+  color: #bdcfcc;
+  font-size: clamp(12px,1vw,16px);
+  margin-top: 5px;
+  line-height: 1.55;
+}
+
+.project-about .portal .arrow {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  font-size: 16px;
+}
+
+.project-about .portal .card-art {
+  position: absolute;
+  z-index: -1;
+  width: 48%;
+  height: 86%;
+  right: -1%;
+  bottom: -3%;
+  opacity: .68;
+  mask-image: linear-gradient(105deg,transparent,#000 44%);
+}
+
+.project-about .audience {
+  background: linear-gradient(90deg,#081b1f 15%,#081b1fef 55%,#081b1faa),linear-gradient(0deg,#07191d,transparent 60%,#07191d),url("/imagery/project-about/lijiang.webp") center 50%/cover;
+}
+
+.project-about .aud-grid {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  margin-top: 38px;
+}
+
+.project-about .aud {
+  text-align: left;
+  padding: 0 12%;
+  border-left: 1px solid var(--line);
+}
+
+.project-about .aud:first-child {
+  padding-left: 0;
+  border: 0;
+}
+
+.project-about .aud .icon {
+  display: block;
+  margin-bottom: 15px;
+}
+
+.project-about .aud small {
+  max-width: 16em;
+}
+
+.project-about .aud:hover strong {
+  color: var(--jade);
+}
+
+.project-about .timeline {
+  display: grid;
+  grid-template-columns: repeat(6,1fr);
+  margin: clamp(35px,4vw,62px) 0 25px;
+}
+
+.project-about .step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.project-about .step:before {
+  content: "";
+  position: absolute;
+  left: -50%;
+  right: 50%;
+  top: 21px;
+  height: 1px;
+  background: linear-gradient(90deg,#6fbba9,#a0ffe1,#5c9b90);
+  box-shadow: 0 0 7px #71eba690;
+}
+
+.project-about .step:first-child:before {
+  display: none;
+}
+
+.project-about .step b {
+  border: 1px solid #77c9b7;
+  border-radius: 50%;
+  background: var(--bg);
+  height: 42px;
+  width: 42px;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  font: 600 17px Georgia,serif;
+}
+
+.project-about .step span {
+  font-size: clamp(13px,1.13vw,20px);
+  font-weight: 650;
+}
+
+.project-about .step[aria-pressed=true] b,
+.project-about .step:hover b {
+  background: var(--jade);
+  color: #082623;
+  box-shadow: 0 0 22px #43c6a64a;
+}
+
+.project-about .stepdetail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 25px;
+  margin-top: 30px;
+  min-height: 80px;
+}
+
+.project-about .stepdetail>div {
+  border-left: 3px solid var(--jade);
+  padding-left: 18px;
+}
+
+.project-about .stepdetail strong {
+  color: var(--jade);
+  font-family: inherit;
+  font-size: 15px;
+  letter-spacing: .03em;
+}
+
+.project-about .stepdetail p {
+  font-size: 15px;
+  color: #c9dbd6;
+  line-height: 1.65;
+  margin-top: 4px;
+}
+
+.project-about .stepdetail a {
+  white-space: nowrap;
+}
+
+.project-about .version {
+  border-block: 1px solid var(--line);
+  background: linear-gradient(90deg,#07191ef5 10%,#07191ed9 36%,#07191e44 67%,#07191e25),url("/imagery/project-about/lijiang.webp") center 58%/cover;
+  padding: clamp(55px,5vw,92px) 0;
+}
+
+.project-about .version p:not(.over) {
+  margin: 16px 0;
+  color: #d2dfda;
+  line-height: 1.7;
+}
+
+.project-about .version p.muted {
+  font-size: 14px;
+  color: #bfceca;
+}
+
+.project-about .version .btn {
+  margin-top: 11px;
+}
+
+.project-about .foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  min-height: 94px;
+  font-size: 13px;
+}
+
+.project-about .foot .wordmark {
+  font-size: 22px;
+}
+
+.project-about .foot .brand b {
+  font-size: 12px;
+}
+
+.project-about .footline {
+  color: #b1c3bf;
+}
+
+.project-about .foot>div a+a {
+  margin-left: 18px;
+}
+
+.project-about .foot a:hover {
+  color: var(--jade);
+}
+
+.project-about dialog {
+  width: min(470px,90vw);
+  border: 1px solid #608b80;
+  border-radius: 10px;
+  color: var(--ink);
+  background: linear-gradient(135deg,#132f32,#081b20);
+  padding: 34px;
+  box-shadow: 0 28px 100px #010c0ec4;
+}
+
+.project-about dialog::backdrop {
+  background: #020d11aa;
+  backdrop-filter: blur(4px);
+}
+
+.project-about dialog h2 {
+  font-size: 26px;
+  line-height: 1.35;
+}
+
+.project-about dialog .bigmetric {
+  display: block;
+  font: 600 46px Georgia,serif;
+  margin: 13px 0;
+  color: var(--jade);
+}
+
+.project-about dialog .stamp {
+  font-size: 12px;
+  color: #a3b9b4;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 16px;
+}
+
+.project-about .searchform {
+  display: flex;
+  gap: 8px;
+  margin: 18px 0;
+}
+
+.project-about .searchform input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid #5b8077;
+  background: #091e23;
+  border-radius: 5px;
+  color: #fff;
+  padding: 8px 10px;
+}
+
+.project-about .searchform .btn {
+  padding: 8px 12px;
+}
+
+.project-about .searchresults a {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+}
+
+.project-about .searchresults a:hover {
+  color: var(--jade);
+}
+
+.project-about[lang=en] h1 {
+  font-size: clamp(40px,min(3.55vw,6.7svh),71px);
+  letter-spacing: -.032em;
+}
+
+.project-about[lang=en] .brand b {
+  max-width: 11em;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.project-about[lang=en] .navlinks {
+  gap: 1vw;
+}
+
+.project-about[lang=en] .navlinks a {
+  font-size: clamp(11px,.82vw,15px);
+}
+
+.project-about[lang=en] .purpose-copy h2 {
+  font-size: clamp(30px,2.9vw,54px);
+}
+
+.project-about[lang=en] .copy h2 {
+  letter-spacing: 0;
+}
+
+@media (max-width:1180px) {
+  .project-about .topbar {
+    padding-inline: 3%;
+    gap: 10px;
+  }
+
+  .project-about .brand {
+    gap: 8px;
+  }
+
+  .project-about .navlinks {
+    gap: 12px;
+  }
+
+  .project-about .brand b {
+    font-size: 11px;
+  }
+
+  .project-about .tools {
+    gap: 4px;
+  }
+
+  .project-about .about-actions .btn {
+    padding: 10px 15px;
+  }
+
+  .project-about .stage .copy {
+    left: 5%;
+  }
+
+  .project-about .traits {
+    font-size: 12px;
+  }
+
+  .project-about .portal {
+    gap: 12px;
+    padding-inline: 16px;
+  }
+
+  .project-about .footline {
+    display: none;
+  }
+}
+
+@media (max-width:1180px) {
+  .project-about .menubtn {
+    display: grid;
+  }
+
+  .project-about .navlinks {
+    display: none;
+    position: absolute;
+    right: 18px;
+    top: calc(var(--nav) - 2px);
+    background: #10272b;
+    box-shadow: 0 16px 40px #03141899;
+    border: 1px solid #37565a;
+    padding: 10px;
+    grid-template-columns: 1fr 1fr;
+    min-width: 280px;
+  }
+
+  .project-about .navlinks.open {
+    display: grid;
+  }
+
+  .project-about .navlinks a,
+  .project-about .navlinks a[aria-current] {
+    line-height: 1.4;
+    padding: 9px;
+  }
+
+  .project-about .navlinks a[aria-current]:after {
+    display: none;
+  }
+
+  .project-about .topbar .brand b {
+    font-size: 13px;
+  }
+}
+
+@media (max-width:980px) {
+  .project-about .purpose-grid {
+    gap: 4%;
+  }
+
+  .project-about .portal {
+    min-height: 88px;
+  }
+
+  .project-about .stage .copy {
+    width: 39%;
+  }
+
+  .project-about h1 {
+    font-size: 45px;
+  }
+
+  .project-about .traits span+span {
+    padding-left: 8px;
+    margin-left: 8px;
+  }
+
+  .project-about .stage {
+    --stage: 460px
+    ;
+  }
+
+  .project-about .plate {
+    width: 100%;
+  }
+
+  .project-about .aud {
+    padding: 0 8%;
+  }
+
+  .project-about .foot {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width:740px) {
+  .project-about {
+    --nav: 56px;
+    --band: 160px
+    ;
+  }
+
+  .project-about .stage {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    align-items: stretch;
+    padding-top: 26px;
+  }
+
+  .project-about .stage .copy {
+    position: relative;
+    left: auto;
+    top: auto;
+    transform: none;
+    width: 90%;
+    margin: 0 auto;
+  }
+
+  .project-about .copy h2 {
+    font-size: 18px;
+  }
+
+  .project-about .folio {
+    font-size: 12px;
+  }
+
+  .project-about .sectname {
+    font-size: 16px;
+  }
+
+  .project-about .deck {
+    font-size: 14px;
+    max-width: 32em;
+  }
+
+  .project-about .copy h1 {
+    font-size: clamp(40px,8vw,58px);
+    margin: 14px 0 10px;
+  }
+
+  .project-about .about-actions {
+    margin: 12px 0;
+  }
+
+  .project-about .traits {
+    font-size: 11px;
+  }
+
+  .project-about .plate {
+    position: relative;
+    z-index: 0;
+    order: 1;
+    height: auto;
+    aspect-ratio: 1.9;
+    width: 132%;
+    align-self: flex-end;
+    margin-top: 4px;
+  }
+
+  .project-about .plate:before {
+    display: none;
+  }
+
+  .project-about .spatial-note {
+    bottom: 4px;
+  }
+
+  .project-about .city {
+    font-size: 14px;
+    padding-bottom: 7px;
+  }
+
+  .project-about .maplabel {
+    font-size: 11px;
+    padding: 1px;
+  }
+
+  .project-about .inspector {
+    width: min(320px,87%);
+    bottom: 25px;
+    right: 4%;
+  }
+
+  .project-about .metrics strong {
+    font-size: 28px;
+  }
+
+  .project-about .metrics span {
+    font-size: 12px;
+  }
+
+  .project-about .data-band {
+    padding: 10px 3% 24px;
+  }
+
+  .project-about .data-band h2 {
+    font-size: 14px;
+  }
+
+  .project-about .purpose-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .project-about .purpose-copy h2 br {
+    display: none;
+  }
+
+  .project-about .purpose-copy h2 {
+    font-size: 28px;
+  }
+
+  .project-about .rule {
+    margin: 12px 0;
+  }
+
+  .project-about .bodycopy {
+    max-width: 36em;
+    font-size: 14px;
+  }
+
+  .project-about .wrap {
+    width: 90%;
+  }
+
+  .project-about .chapter {
+    padding: 40px 0;
+  }
+
+  .project-about .portal {
+    padding: 14px;
+    min-height: 84px;
+    gap: 9px;
+  }
+
+  .project-about .portal .icon {
+    width: 21px;
+  }
+
+  .project-about .portal small {
+    font-size: 11px;
+  }
+
+  .project-about .portal strong {
+    font-size: 15px;
+  }
+
+  .project-about .aud-grid {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 25px;
+    margin-top: 25px;
+  }
+
+  .project-about .aud:nth-child(3) {
+    border: 0;
+    padding-left: 0;
+  }
+
+  .project-about .aud small {
+    font-size: 13px;
+  }
+
+  .project-about .timeline {
+    grid-template-columns: repeat(3,1fr);
+    row-gap: 18px;
+  }
+
+  .project-about .step:nth-child(4):before {
+    display: none;
+  }
+
+  .project-about .stepdetail {
+    display: grid;
+    gap: 12px;
+  }
+
+  .project-about .stepdetail a {
+    justify-self: start;
+  }
+
+  .project-about .version .wrap {
+    padding-right: 3%;
+  }
+
+  .project-about .version {
+    background-position: 65% center;
+  }
+
+  .project-about .foot {
+    padding: 20px 0;
+    gap: 15px;
+    min-height: 100px;
+  }
+
+  .project-about .topbar .brand b {
+    font-size: 11px;
+    white-space: normal;
+    line-height: 1.4;
+  }
+
+  .project-about .topbar .brand {
+    min-width: 0;
+  }
+
+  .project-about .topbar .tools {
+    flex-shrink: 0;
+  }
+
+  .project-about .foot .brand b {
+    font-size: 11px;
+  }
+
+  .project-about[lang=en] .stage h1 {
+    font-size: 40px;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  html:has(.project-about) {
+    scroll-behavior: auto;
+  }
+
+  .project-about *,
+  .project-about *:before,
+  .project-about *:after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (min-width:741px) {
+  .project-about .stage {
+    background: #071b20 url("/imagery/project-about/guangxi-relief.webp") center/100% 100% no-repeat;
+  }
+
+  .project-about .plate {
+    mask-image: linear-gradient(90deg,transparent,#000 19%);
+  }
+}
+
+.project-about .data-band {
+  background-image: linear-gradient(180deg,#081d24 0%,#0b252df2 54%,#092027d8),url("/imagery/project-about/lijiang.webp");
+}

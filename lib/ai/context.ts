@@ -1,504 +1,176 @@
 import "server-only";
+import aliases from "@/datasets/config/keyword-aliases.json";
+import { getRuntimeArticleBySlug, getRuntimeArticlePage, getRuntimeChronicle } from "@/lib/backend-data";
+import { getGraphSnapshot } from "@/lib/knowledge-graph-runtime";
+import { getMapAtlas } from "@/lib/map-atlas-runtime";
+import { cities, cityName, mapStats, readSelection, selectionHref } from "@/lib/map-atlas";
+import { newsExcerpt, newsHref, parseNewsFilters } from "@/lib/news-archive";
+import { cloudWindow, dateInTaipei } from "@/lib/news-insights";
+import { getArticleHref, sourceTypeLabels, withLocale } from "@/lib/site";
+import { featuredSources, shortDate, sourceTypes } from "@/lib/source-register";
+import { registerForAssistant } from "@/lib/source-register-runtime";
+import { topicSummary, windowDays } from "@/lib/word-chronicle";
+import type { Article, Locale } from "@/lib/types";
+import { questions, type Scenario } from "./scenarios";
+import { getSiteFacts } from "./site-facts";
+import type { AIChatRequestBody, AnswerMeta, ReferenceItem, Topic } from "./types";
 
-import { getArticleBySlug, getArticles, getGraphDataset, getMapDataset, getSources } from "@/lib/data";
-import { getArticleHref, withLocale } from "@/lib/site";
-import type { AIChatRequestMessage, ReferenceItem } from "@/lib/ai/types";
-import type { Article, Entity, Locale, MapRegion, Source } from "@/lib/types";
-
-type PageKind = "home" | "news" | "news-detail" | "map" | "knowledge-graph" | "sources" | "about" | "other";
-
-interface Signal {
-  value: string;
-  weight: number;
-}
-
-interface ChatContextInput {
-  locale: Locale;
-  messages: AIChatRequestMessage[];
-  pathname: string;
-  search: string;
-}
-
-interface ContextHit<T> {
-  item: T;
-  score: number;
-}
-
-export interface ChatContextResult {
-  currentPageLabel: string;
-  promptContext: string;
+export interface ChatContext {
   references: ReferenceItem[];
-  meta: {
-    contextHitCount: number;
-  };
+  meta: AnswerMeta;
+  summary: string;
+  direct: boolean;
 }
-
-const MAX_CONTEXT_LENGTH = 6200;
-const ZH_PAGE_LABELS = {
-  home: "\u9996\u9875",
-  news: "\u65b0\u95fb\u5217\u8868\u9875",
-  "news-detail": "\u65b0\u95fb\u8be6\u60c5\u9875",
-  map: "\u4e13\u9898\u5730\u56fe\u9875",
-  "knowledge-graph": "\u77e5\u8bc6\u56fe\u8c31\u9875",
-  sources: "\u6765\u6e90\u8bf4\u660e\u9875",
-  about: "\u9879\u76ee\u4ecb\u7ecd\u9875",
-  other: "\u7ad9\u5185\u9875\u9762",
-} as const;
-const EN_PAGE_LABELS = {
-  home: "home page",
-  news: "news index page",
-  "news-detail": "news detail page",
-  map: "map page",
-  "knowledge-graph": "knowledge graph page",
-  sources: "source notes page",
-  about: "about page",
-  other: "site page",
-} as const;
-const ARTICLE_ANCHOR_TEXT = [
-  "\u65b0\u95fb",
-  "\u6587\u7ae0",
-  "\u4f01\u4e1a",
-  "\u52a8\u6001",
-  "article",
-  "news",
-  "enterprise",
-  "update",
-].join(" ");
-const REGION_ANCHOR_TEXT = [
-  "\u5730\u56fe",
-  "\u533a\u57df",
-  "\u57ce\u5e02",
-  "map",
-  "region",
-  "city",
-].join(" ");
-const ENTITY_ANCHOR_TEXT = [
-  "\u77e5\u8bc6\u56fe\u8c31",
-  "\u56fe\u8c31",
-  "\u5b9e\u4f53",
-  "\u4e3b\u4f53",
-  "graph",
-  "entity",
-  "subject",
-].join(" ");
-const SOURCE_ANCHOR_TEXT = [
-  "\u6765\u6e90",
-  "\u767d\u540d\u5355",
-  "\u53ef\u4fe1",
-  "source",
-  "trusted",
-  "whitelist",
-].join(" ");
-const CATEGORY_LABELS = {
-  enterprise: ["\u4f01\u4e1a", "\u4f01\u4e1a\u52a8\u6001", "enterprise"],
-  technology: ["\u6280\u672f", "\u6280\u672f\u8fdb\u5c55", "technology"],
-  policy: ["\u653f\u7b56", "\u653f\u7b56\u89c2\u5bdf", "policy"],
-} as const;
-const PAGE_BIAS: Record<PageKind, { article: number; region: number; entity: number; source: number }> = {
-  home: { article: 4, region: 2, entity: 2, source: 1 },
-  news: { article: 12, region: 3, entity: 2, source: 2 },
-  "news-detail": { article: 16, region: 4, entity: 3, source: 4 },
-  map: { article: 6, region: 12, entity: 5, source: 1 },
-  "knowledge-graph": { article: 4, region: 5, entity: 12, source: 1 },
-  sources: { article: 3, region: 1, entity: 1, source: 12 },
-  about: { article: 1, region: 1, entity: 1, source: 1 },
-  other: { article: 2, region: 2, entity: 2, source: 2 },
-};
-
-function clampText(value: string, maxLength: number) {
-  const normalized = String(value ?? "").replace(/\s+/g, " ").trim();
-  if (normalized.length <= maxLength) {
-    return normalized;
+const text = (locale: Locale, zh: string, en: string) => locale === "zh" ? zh : en;
+function inferTopic(q: string): Topic {
+  if (/采集|抓取|日志|crawl|collection log|last run/i.test(q)) return "logs";
+  if (/本地.{0,8}(来源|机构)|广西.{0,8}来源|local sources|sources.{0,25}guangxi/i.test(q)) return "local";
+  if (/来源|出处|数据来自|source|publisher|data come from/i.test(q)) return "sources";
+  if (/词云|高频词|热词|word cloud|top terms/i.test(q)) return "words";
+  if (/图谱|关联.{0,5}报道|主体|graph|entit(y|ies)/i.test(q)) return "graph";
+  if (/地图|城市|city|cities|map\b/i.test(q)) return "cities";
+  if (/企业|business|compan(y|ies)|corporate/i.test(q)) return "business";
+  return "search";
+}
+function articleRef(locale: Locale, article: Article): ReferenceItem {
+  return { id:"article:" + article.id, type:"article", href:getArticleHref(locale, article), icon:0, label:article.title,
+    detail: dateInTaipei(article.publishedAt) + " · " + article.sourceName + " · " + newsExcerpt(article.summary).slice(0,180) };
+}
+function searchTerms(q: string) {
+  const parts = Array.from(new Intl.Segmenter("zh", {granularity:"word"}).segment(q), p => p.isWordLike ? p.segment : "");
+  const stop = /^(哪些|这个|这篇|如何|请问|介绍|一下|新闻|报道|近期|最近|关于|有什么|相关|什么|可以|有哪些|最新|方面|the|from|with|what|about|which|that|please|tell|news|recent|this|does|have|are|how|and|for)$/i;
+  const known = aliases.flatMap(entry => entry.aliases.filter(alias => q.toLowerCase().includes(alias)));
+  return [...new Set([...known, ...parts.filter(p => p.length >= 2 && !stop.test(p)).sort((a,b) => b.length-a.length)])].slice(0,4);
+}
+export async function buildChatContext(input: AIChatRequestBody): Promise<ChatContext> {
+  const facts = await getSiteFacts(input);
+  if (facts) return facts;
+  const {locale,messages,pathname,search}=input;
+  const t = (zh: string, en: string) => text(locale,zh,en);
+  const q = messages.at(-1)!.content;
+  const preset = (Object.keys(questions) as Scenario[]).find(k => questions[k].some(v => v === q));
+  let topic = preset ?? inferTopic(q);
+  const params = new URLSearchParams(search);
+  const prior = messages.filter(m => m.role === "user").at(-2)?.content ?? "";
+  const follows = /^(那|它|这些|这些来源|这几|其中|还有|第一|第二|第三|具体|上面|为什么|why|what about|which of|tell me more|what else|how about)/i.test(q);
+  const page = pathname.replace(/^\/(zh|en)(?=\/|$)/, "");
+  if (!preset && page.startsWith("/news/") && /这篇|本文|这条|this (article|story|report)/i.test(q)) topic="search";
+  const city = cities.find(c => q.includes(c.name.replace(/市$/, "")) || q.toLowerCase().includes(c.en.toLowerCase()));
+  if (topic === "search" && follows && prior) topic = inferTopic(prior);
+  if (city && (topic === "cities" || (topic === "search" && /线索|地图|报道|trace/i.test(q)))) topic = "city";
+  if (topic === "search" && /这(里|个页面)|本页|this (page|view)/i.test(q)) {
+    topic = ({"/sources":"sources","/map":"cities","/knowledge-graph":"graph","/word-cloud":"words"} as Record<string,Topic>)[page] ?? topic;
   }
-  return `${normalized.slice(0, maxLength - 3)}...`;
-}
-
-function isLocaleSegment(value: string | undefined): value is Locale {
-  return value === "zh" || value === "en";
-}
-
-function normalizePathname(pathname: string) {
-  const segments = String(pathname ?? "")
-    .split("?")[0]
-    .split("/")
-    .filter(Boolean);
-
-  const locale = isLocaleSegment(segments[0]) ? segments.shift() : undefined;
-  return {
-    locale,
-    segments,
-    normalizedPath: `/${segments.join("/")}`.replace(/\/+$/, "") || "/",
-  };
-}
-
-function getPageKind(normalizedPath: string): PageKind {
-  if (normalizedPath === "/") return "home";
-  if (normalizedPath === "/news") return "news";
-  if (normalizedPath.startsWith("/news/")) return "news-detail";
-  if (normalizedPath === "/map") return "map";
-  if (normalizedPath === "/knowledge-graph") return "knowledge-graph";
-  if (normalizedPath === "/sources") return "sources";
-  if (normalizedPath === "/about") return "about";
-  return "other";
-}
-
-function addSignal(target: Map<string, number>, rawValue: string, weight: number) {
-  const value = rawValue.trim().toLowerCase();
-  if (value.length < 2) {
-    return;
-  }
-
-  const current = target.get(value) ?? 0;
-  if (weight > current) {
-    target.set(value, weight);
-  }
-}
-
-function collectChineseGrams(target: Map<string, number>, value: string) {
-  const segments = value.match(/[\u4e00-\u9fff]{2,24}/g) ?? [];
-
-  segments.forEach((segment) => {
-    addSignal(target, segment, 4);
-
-    const maxGramSize = Math.min(4, segment.length);
-    for (let gramSize = 2; gramSize <= maxGramSize; gramSize += 1) {
-      for (let index = 0; index <= segment.length - gramSize; index += 1) {
-        addSignal(target, segment.slice(index, index + gramSize), gramSize === 4 ? 2 : 3);
-      }
+  let direct = !!preset;
+  let summary = "";
+  let references: ReferenceItem[] = [];
+  const meta: AnswerMeta = {topic, contextHitCount:0, asOf:new Date().toISOString(), dataset:""};
+  const link = (path: string) => withLocale(locale,path);
+  if (topic === "sources" || topic === "local" || topic === "logs") {
+    const catalog = await registerForAssistant();
+    meta.dataset = catalog.origin === "live" ? t("运行中来源目录","Live source register") : t("归档来源目录","Archived source register");
+    meta.asOf = catalog.checkedAt || meta.asOf;
+    if (topic === "logs") {
+      const run = catalog.run;
+      summary = run ? t(`最近一次记录含 ${catalog.logs.length} 条来源日志。开始时间 ${shortDate(run.startedAt,true)}，结束时间 ${shortDate(run.finishedAt,true)}（UTC+8）。`,
+        `The latest run contains ${catalog.logs.length} source logs. Start: ${shortDate(run.startedAt,true)}. Finish: ${shortDate(run.finishedAt,true)} (UTC+8).`)
+        : t("目录暂未提供采集任务记录。","No collection run is recorded in this register.");
+      meta.revision = run?.id;
+      references = catalog.logs.slice(0,4).map(log => ({id:"log:"+(run?.id ?? "")+":"+log.sourceId,type:"collection",label:log.sourceName,
+        detail:t(`${log.status} · 新增 ${log.publishedCount} 篇`,`${log.status} · ${log.publishedCount} published`),icon:13,href:link("/sources#logs")}));
+    } else {
+      const pool = topic === "local" ? catalog.localSources : catalog.sources;
+      const picked = sourceTypes.flatMap(type => {
+        const group = pool.filter(s => s.type === type);
+        const first = group.find(s => featuredSources.includes(s.id)) ?? group[0];
+        return first ? [first] : [];
+      });
+      const named = pool.filter(s => q.includes(s.name));
+      const selection = named.length ? named : picked;
+      summary = topic === "local"
+        ? t(`来源目录中有 ${pool.length} 个来源的关联机构登记在广西。以下按机构类型选取代表，可打开目录核对。`,
+          `${pool.length} publishers are linked to institutions registered in Guangxi. Explore a representative of each available type.`)
+        : t(`本站来源目录收录 ${pool.length} 个来源，覆盖 ${picked.length} 类机构。点击代表机构，可核对其采集入口和原始网站。`,
+          `The register lists ${pool.length} publishers across ${picked.length} institution types. Open a representative to verify its collection entry and original website.`);
+      references = selection.slice(0,6).map(s => ({id:"source:"+s.id,type:"source",label:sourceTypeLabels[locale][s.type],detail:s.name,
+        href:link("/sources?" + new URLSearchParams({q:s.name,type:s.type}) + "#directory"),icon:6+sourceTypes.indexOf(s.type)}));
     }
-  });
-}
-
-function extractSignals(texts: string[]) {
-  const signalMap = new Map<string, number>();
-
-  texts.forEach((text, index) => {
-    const normalized = String(text ?? "").trim();
-    if (!normalized) {
-      return;
+  } else if (topic === "cities" || topic === "city") {
+    const atlas = await getMapAtlas();
+    const activeCity = city?.id ?? (topic === "city" ? "guilin" : "guangxi");
+    const sel = readSelection(page === "/map" && !preset ? params : new URLSearchParams({days:"all",region:activeCity}));
+    if (city || preset) sel.city = activeCity;
+    const requested = q.match(/(30|90)\s*(?:天|day)/i)?.[1];
+    if (requested) sel.days = requested === "30" ? "30" : "90";
+    const stats = mapStats(atlas.data,sel);
+    const ranked = cities.filter(c => sel.city === "guangxi" || c.id === sel.city).sort((a,b) => stats.counts[b.id]-stats.counts[a.id]);
+    meta.dataset=atlas.archived ? t("地图快照 · 含归档数据","Map snapshot · includes archive") : t("专题地图快照","Map snapshot");
+    meta.revision=atlas.revision; meta.asOf=atlas.checkedAt;
+    meta.resultsHref = selectionHref(locale,sel);
+    const period = sel.days === "all" ? t("全部时段","All dates") : stats.from+" — "+stats.date;
+    summary = t(`${period}，按地图中有城市定位依据的报道数统计。每篇在同一城市计一次，跨城报道可出现在多座城市。`,
+      `${period}. Counts use reports with city-level location evidence. A report counts once per city and can appear in several cities.`);
+    references = ranked.slice(0,3).map(c => ({id:"region:"+c.id,type:"region",label:cityName(c.id,locale),
+      detail:t(`${stats.counts[c.id]} 篇可定位报道`,`${stats.counts[c.id]} geolocated reports`),icon:1,href:selectionHref(locale,{...sel,city:c.id,word:""})}));
+    if (sel.city !== "guangxi") for (const row of stats.shown.slice(0,3)) references.push({id:"article:"+row.id,type:"article",
+      label:row.title,detail:row.date+" · "+row.source,icon:0,href:link("/news/"+encodeURIComponent(row.segment))});
+  } else if (topic === "graph") {
+    const graph = await getGraphSnapshot();
+    const region = city?.id ?? (page === "/knowledge-graph" ? params.get("region") : null);
+    const subjects = graph.entities.filter(e => e.elementClass === "subject" && (!region || region==="guangxi" || e.regionIds?.includes(region) || e.parentId===region));
+    const named = subjects.filter(e => [e.name,...e.aliases].some(name => name.length > 1 && q.includes(name)));
+    const ranked = (named.length ? named : subjects).map(e => ({e, count:new Set(e.relatedArticleIds.filter(id => graph.articleIndex[id])).size}))
+      .filter(x => named.length || x.count).sort((a,b) => b.count-a.count || a.e.id.localeCompare(b.e.id));
+    meta.dataset=graph.revision.startsWith("archive-") ? t("归档知识图谱","Archived graph")
+      : graph.cachedAfterFailure ? t("图谱 · 上次可用版本","Last available graph") : t("知识图谱快照","Graph snapshot");
+    meta.revision=graph.revision;
+    summary=t("按主体直接关联且可在当前图谱中核对的新闻去重计数。选择主体可打开所在城市的图谱档案。","Entities are ranked by distinct directly linked articles present in this graph revision. Open an entity to inspect its city dossier.");
+    references = ranked.slice(0,4).map(({e,count}) => ({id:"entity:"+e.id,type:"entity",label:e.name,
+      detail:t(`${count} 条关联报道`,`${count} linked reports`),icon:2,href:link("/knowledge-graph?"+new URLSearchParams({region:e.regionIds?.find(id=>cities.some(c=>c.id===id)) ?? e.parentId ?? "guangxi",entity:e.id}))}));
+  } else if (topic === "words") {
+    const days=windowDays(q.match(/(7|30|90)\s*(?:天|day)/i)?.[1] ?? params.get("days"));
+    const category = /企业|business/i.test(q) ? "enterprise" : /政策|policy/i.test(q) ? "policy" : /技术|technology/i.test(q) ? "technology" : "all";
+    const gx=/广西|guangxi/i.test(q);
+    const dataset=await getRuntimeChronicle(days);
+    const data=topicSummary(dataset,category,gx,locale);
+    meta.dataset=dataset.archived?t("词云时间窗 · 归档新闻","Word cloud · archived news"):t("词云时间窗","Word cloud window");
+    summary=t(`${dataset.from} 至 ${dataset.to}（UTC+8），样本 ${data.current.length} 篇。一个词在同一篇报道中只计一次。`,
+      `${dataset.from} – ${dataset.to} (UTC+8), ${data.current.length} reports. A term counts once per report.`);
+    references=data.topics.slice(0,6).map(word=>({id:"topic:"+word.id,type:"topic",label:word.label,detail:t(`${word.count} 篇报道 · 上期 ${word.previous} 篇`,`${word.count} reports · previous window ${word.previous}`),
+      icon:3,href:newsHref(locale,{keyword:word.id,category,from:dataset.from,to:dataset.to,guangxi:gx?"only":"all"})}));
+    meta.resultsHref=link("/word-cloud?days="+days);
+  } else {
+    const filters = page === "/news" ? parseNewsFilters(Object.fromEntries(params)) : {};
+    const articlePath = page.match(/^\/news\/([^/]+)$/);
+    let archived=false;
+    const archive=()=>{archived=true};
+    if (topic === "business") {
+      const days=Number(q.match(/(\d{1,3})\s*(?:天|day)/i)?.[1] ?? 30);
+      const {from,to}=cloudWindow(Math.max(1,days));
+      const scope={category:"enterprise",guangxi:/广西|guangxi/i.test(q)?"only":"all",from,to} as const;
+      const page=await getRuntimeArticlePage({...scope,pageSize:6},true,archive);
+      meta.resultsHref=newsHref(locale,scope);
+      summary=t(`${from} 至 ${to}，${scope.guangxi==="only"?"广西相关 · ":""}企业动态命中 ${page.totalElements} 篇。此处统计本站报道覆盖，判断企业趋势还需结合原文。`,
+        `${from} – ${to}: ${page.totalElements} matching ${scope.guangxi==="only"?"Guangxi-related ":""}business reports. Review individual articles before drawing conclusions about industry trends.`);
+      references=page.content.map(a=>articleRef(locale,a));
+    } else {
+      const terms=searchTerms(q);
+      if (follows) terms.push(...searchTerms(prior).filter(term=>!terms.includes(term)).slice(0,2));
+      const broad=/最新|近期|最近|latest|recent|本页|this page/i.test(q);
+      const detail=articlePath ? await getRuntimeArticleBySlug(decodeURIComponent(articlePath[1]),archive) : undefined;
+      const queries=terms.length ? terms : broad || page==="/news" ? [filters.query] : [];
+      filters.page=1;
+      const pages=await Promise.all(queries.map(query=>getRuntimeArticlePage({...filters,query,pageSize:4},true,archive)));
+      const pool=[...new Map(pages.flatMap(p=>p.content).map(a=>[a.id,a])).values()];
+      const score=(a:Article)=>terms.reduce((v,term)=>v+(a.title.toLowerCase().includes(term.toLowerCase())?3:0)+(a.summary.toLowerCase().includes(term.toLowerCase())?1:0),0);
+      pool.sort((a,b)=>score(b)-score(a) || b.publishedAt.localeCompare(a.publishedAt));
+      const entries=detail?[detail,...pool.filter(a=>a.id!==detail.id)]:pool;
+      references=entries.slice(0,6).map(a=>articleRef(locale,a));
+      meta.resultsHref=newsHref(locale,{...filters,query:terms[0] || filters.query || q.slice(0,120)});
     }
-
-    addSignal(signalMap, normalized, index === texts.length - 1 ? 5 : 3);
-    collectChineseGrams(signalMap, normalized);
-
-    const englishTokens = normalized.toLowerCase().match(/[a-z][a-z0-9-]{1,}/g) ?? [];
-    englishTokens.forEach((token) => addSignal(signalMap, token, token.length >= 6 ? 4 : 3));
-  });
-
-  return [...signalMap.entries()]
-    .map(([value, weight]) => ({ value, weight }))
-    .sort((left, right) => right.weight - left.weight || right.value.length - left.value.length)
-    .slice(0, 80);
-}
-
-function scoreText(haystack: string, signals: Signal[], multiplier = 1) {
-  if (!haystack) {
-    return 0;
+    meta.dataset=archived?t("含归档新闻","Includes archived news"):t("站内新闻资料库","Site news archive");
   }
-
-  const normalized = haystack.toLowerCase();
-  return signals.reduce((score, signal) => {
-    if (!normalized.includes(signal.value)) {
-      return score;
-    }
-
-    const lengthWeight = signal.value.length >= 6 ? 2 : 1;
-    return score + signal.weight * lengthWeight * multiplier;
-  }, 0);
-}
-
-function pushReference(target: ReferenceItem[], item: ReferenceItem) {
-  if (!item.href && !item.label) {
-    return;
-  }
-
-  const exists = target.some((candidate) => candidate.type === item.type && candidate.label === item.label && candidate.href === item.href);
-  if (!exists) {
-    target.push(item);
-  }
-}
-
-function pickTopHits<T>(items: ContextHit<T>[], limit: number) {
-  return items
-    .filter((item) => item.score > 0)
-    .sort((left, right) => right.score - left.score)
-    .slice(0, limit);
-}
-
-function getSearchParams(search: string) {
-  const raw = String(search ?? "");
-  return new URLSearchParams(raw.startsWith("?") ? raw.slice(1) : raw);
-}
-
-function describePage(locale: Locale, pageKind: PageKind, normalizedPath: string) {
-  const label = locale === "zh" ? ZH_PAGE_LABELS[pageKind] : EN_PAGE_LABELS[pageKind];
-  return `${label} (${normalizedPath})`;
-}
-
-function buildArticleReference(locale: Locale, article: Article): ReferenceItem {
-  return {
-    type: "article",
-    label: article.title,
-    href: getArticleHref(locale, article),
-  };
-}
-
-function buildRegionReference(locale: Locale, region: MapRegion): ReferenceItem {
-  return {
-    type: "region",
-    label: locale === "zh" ? region.name : region.nameEn,
-    href: withLocale(locale, `/map?region=${region.id}`),
-  };
-}
-
-function buildEntityReference(locale: Locale, entity: Entity): ReferenceItem {
-  const regionId = entity.regionIds?.[0];
-  const href = regionId ? withLocale(locale, `/knowledge-graph?region=${regionId}`) : withLocale(locale, "/knowledge-graph");
-
-  return {
-    type: "entity",
-    label: entity.name,
-    href,
-  };
-}
-
-function buildSourceReference(locale: Locale, source: Source): ReferenceItem {
-  return {
-    type: "source",
-    label: source.name,
-    href: withLocale(locale, "/sources"),
-  };
-}
-
-function buildContextSection(title: string, lines: string[]) {
-  if (lines.length === 0) {
-    return "";
-  }
-
-  return `${title}\n${lines.map((line) => `- ${line}`).join("\n")}`;
-}
-
-export function buildChatContext({ locale, messages, pathname, search }: ChatContextInput): ChatContextResult {
-  const articles = getArticles();
-  const graph = getGraphDataset();
-  const regions = getMapDataset().regions;
-  const sources = getSources();
-  const parsedPath = normalizePathname(pathname);
-  const pageKind = getPageKind(parsedPath.normalizedPath);
-  const pageBias = PAGE_BIAS[pageKind];
-  const searchParams = getSearchParams(search);
-  const currentArticleSlug = pageKind === "news-detail" ? parsedPath.segments[1] ?? "" : "";
-  const currentArticle = currentArticleSlug ? getArticleBySlug(currentArticleSlug) : undefined;
-  const activeQuery = searchParams.get("query") ?? "";
-  const activeRegionId = searchParams.get("region") ?? "";
-  const activeCategory = searchParams.get("category") ?? "";
-  const activeSource = searchParams.get("source") ?? currentArticle?.sourceName ?? "";
-  const recentMessages = messages.slice(-6).map((message) => message.content);
-  const latestQuestion = messages.filter((message) => message.role === "user").at(-1)?.content ?? "";
-  const signals = extractSignals([...recentMessages, activeQuery, activeRegionId, activeCategory, activeSource].filter(Boolean));
-  const currentPageLabel = currentArticle
-    ? `${describePage(locale, pageKind, parsedPath.normalizedPath)}: ${currentArticle.title}`
-    : describePage(locale, pageKind, parsedPath.normalizedPath);
-
-  const regionArticleIdSet = activeRegionId
-    ? new Set(regions.find((region) => region.id === activeRegionId)?.articleIds ?? [])
-    : null;
-
-  const articleHits = pickTopHits(
-    articles.map((article) => {
-      const baseScore =
-        scoreText(article.title, signals, 6) +
-        scoreText(article.summary, signals, 3) +
-        scoreText(article.keywords.join(" "), signals, 4) +
-        scoreText(article.regionTags.join(" "), signals, 3) +
-        scoreText(article.sourceName, signals, 2) +
-        scoreText(ARTICLE_ANCHOR_TEXT, signals, 2) +
-        scoreText(CATEGORY_LABELS[article.category].join(" "), signals, 4);
-
-      let score = baseScore > 0 ? baseScore + pageBias.article : 0;
-
-      if (activeCategory && article.category === activeCategory) {
-        score += 20;
-      }
-
-      if (activeSource && article.sourceName === activeSource) {
-        score += 20;
-      }
-
-      if (currentArticle && article.id === currentArticle.id) {
-        score += 240;
-      } else if (currentArticle) {
-        const sharedKeywords = article.keywords.filter((keyword) => currentArticle.keywords.includes(keyword)).length;
-        score += sharedKeywords * 5;
-      }
-
-      if (regionArticleIdSet?.has(article.id)) {
-        score += 28;
-      }
-
-      return { item: article, score };
-    }),
-    6,
-  );
-
-  const regionHits = pickTopHits(
-    regions.map((region) => {
-      const baseScore =
-        scoreText(region.name, signals, 6) +
-        scoreText(region.nameEn, signals, 4) +
-        scoreText(region.summary, signals, 2) +
-        scoreText(region.summaryEn, signals, 2) +
-        scoreText(region.keywordHighlights.join(" "), signals, 4) +
-        scoreText(REGION_ANCHOR_TEXT, signals, 2);
-
-      let score = baseScore > 0 ? baseScore + pageBias.region : 0;
-
-      if (region.id === activeRegionId) {
-        score += 240;
-      }
-
-      if (currentArticle && region.articleIds.includes(currentArticle.id)) {
-        score += 24;
-      }
-
-      return { item: region, score };
-    }),
-    3,
-  );
-
-  const entityHits = pickTopHits(
-    graph.entities.map((entity) => {
-      const baseScore =
-        scoreText(entity.name, signals, 6) +
-        scoreText(entity.aliases.join(" "), signals, 5) +
-        scoreText(entity.intro, signals, 2) +
-        scoreText(entity.region, signals, 3) +
-        scoreText((entity.tags ?? []).join(" "), signals, 2) +
-        scoreText(ENTITY_ANCHOR_TEXT, signals, 2);
-
-      let score = baseScore > 0 ? baseScore + pageBias.entity : 0;
-
-      if (activeRegionId && (entity.regionIds?.includes(activeRegionId) || entity.parentId === activeRegionId || entity.id === activeRegionId)) {
-        score += 22;
-      }
-
-      if (currentArticle && entity.relatedArticleIds.includes(currentArticle.id)) {
-        score += 18;
-      }
-
-      return { item: entity, score };
-    }),
-    5,
-  );
-
-  const sourceHits = pickTopHits(
-    sources.map((source) => {
-      const targetText = [
-        source.name,
-        source.type,
-        source.siteUrl,
-        SOURCE_ANCHOR_TEXT,
-        source.crawlRule.notes ?? "",
-        ...(source.crawlRule.whitelist ?? []),
-      ].join(" ");
-
-      const baseScore = scoreText(targetText, signals, 4);
-      let score = baseScore > 0 ? baseScore + pageBias.source : 0;
-
-      if (activeSource && source.name === activeSource) {
-        score += 240;
-      }
-
-      if (currentArticle && source.name === currentArticle.sourceName) {
-        score += 30;
-      }
-
-      return { item: source, score };
-    }),
-    3,
-  );
-
-  const references: ReferenceItem[] = [];
-  articleHits.forEach((hit) => pushReference(references, buildArticleReference(locale, hit.item)));
-  regionHits.forEach((hit) => pushReference(references, buildRegionReference(locale, hit.item)));
-  entityHits.forEach((hit) => pushReference(references, buildEntityReference(locale, hit.item)));
-  sourceHits.forEach((hit) => pushReference(references, buildSourceReference(locale, hit.item)));
-
-  const sections = [
-    buildContextSection(
-      locale === "zh" ? "Current page" : "Current page",
-      [
-        currentPageLabel,
-        latestQuestion
-          ? `Current user question: ${clampText(latestQuestion, 180)}`
-          : "",
-      ].filter(Boolean),
-    ),
-    buildContextSection(
-      "Relevant articles",
-      articleHits.map(({ item }) =>
-        [
-          item.title,
-          `Source: ${item.sourceName}`,
-          `Date: ${item.publishedAt.slice(0, 10)}`,
-          `Summary: ${clampText(item.summary, 110)}`,
-          `Site link: ${getArticleHref(locale, item)}`,
-        ].join(" | "),
-      ),
-    ),
-    buildContextSection(
-      "Relevant regions",
-      regionHits.map(({ item }) =>
-        [
-          locale === "zh" ? item.name : item.nameEn,
-          `Summary: ${clampText(locale === "zh" ? item.summary : item.summaryEn, 90)}`,
-          `Articles: ${item.articleCount}`,
-          `Link: ${withLocale(locale, `/map?region=${item.id}`)}`,
-        ].join(" | "),
-      ),
-    ),
-    buildContextSection(
-      "Relevant graph entities",
-      entityHits.map(({ item }) =>
-        [
-          item.name,
-          item.subtype ? `Subtype: ${item.subtype}` : "",
-          `Intro: ${clampText(item.intro, 90)}`,
-          `Linked articles: ${item.relatedArticleIds.length}`,
-        ]
-          .filter(Boolean)
-          .join(" | "),
-      ),
-    ),
-    buildContextSection(
-      "Trusted sources",
-      sourceHits.map(({ item }) =>
-        [
-          item.name,
-          `Type: ${item.type}`,
-          item.crawlRule.notes ? `Notes: ${clampText(item.crawlRule.notes, 90)}` : "",
-          `Link: ${withLocale(locale, "/sources")}`,
-        ]
-          .filter(Boolean)
-          .join(" | "),
-      ),
-    ),
-  ].filter(Boolean);
-
-  const promptContext = sections.reduce((result, section) => {
-    const next = result ? `${result}\n\n${section}` : section;
-    if (next.length > MAX_CONTEXT_LENGTH) {
-      return result;
-    }
-    return next;
-  }, "");
-
-  return {
-    currentPageLabel,
-    promptContext,
-    references: references.slice(0, 10),
-    meta: {
-      contextHitCount: articleHits.length + regionHits.length + entityHits.length + sourceHits.length,
-    },
-  };
+  if (!references.length && !summary) direct=true;
+  meta.contextHitCount=references.length;
+  return {references,meta,summary,direct};
 }

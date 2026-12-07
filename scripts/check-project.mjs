@@ -4,7 +4,7 @@ import { guangxiCityIds, guangxiCityProfiles, guangxiProvince } from "../dataset
 
 const root = process.cwd();
 const expectedGraphRegionIds = [guangxiProvince.id, ...guangxiCityIds];
-const expectedRegionLabels = new Set(["全国", guangxiProvince.labelZh, ...guangxiCityProfiles.map((city) => city.labelZh)]);
+const expectedRegionLabels = new Set(["全国", "国际", "未确定", guangxiProvince.labelZh, ...guangxiCityProfiles.map((city) => city.labelZh)]);
 const suspiciousTextPattern = /(?:�|锟|鈥|骞胯タ|鍖楅儴婀|涓讳綋|鍥捐氨|绌洪棿淇℃伅)/;
 const templateArtifactPattern = /(?:title|content|time)_(?:value|vaule)|['"`]\s*\+\s*[a-z_]{2,}\s*\+\s*['"`]?/i;
 const blockedWordCloudTerms = new Set([

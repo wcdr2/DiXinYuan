@@ -71,6 +71,9 @@ public class DatasetSnapshotRefreshService {
         "technology", technology,
         "policy", policy);
     for (ArticleDto article : articles) {
+      var date = java.time.OffsetDateTime.parse(article.publishedAt()).atZoneSameInstant(java.time.ZoneId.of("Asia/Taipei")).toLocalDate();
+      var today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Taipei"));
+      if (date.isBefore(today.minusDays(29)) || date.isAfter(today)) continue;
       for (String keyword : article.keywords()) {
         addWord(all, keyword, "all", article.id(), Boolean.TRUE.equals(article.isGuangxiRelated()));
         addWord(byCategory.getOrDefault(article.category(), technology), keyword, article.category(), article.id(), Boolean.TRUE.equals(article.isGuangxiRelated()));

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { GraphExplorer } from "@/components/graph-explorer";
-import { getRuntimeArticles, getRuntimeGraphDataset } from "@/lib/backend-data";
+import { getGraphScope, getGraphSnapshot } from "@/lib/knowledge-graph-runtime";
 import { isLocale } from "@/lib/data";
 import type { GraphElementClass } from "@/lib/types";
 
@@ -8,6 +8,8 @@ interface GraphPageProps {
   params: Promise<{ lang: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
+
+export const dynamic = "force-dynamic";
 
 function firstValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -27,13 +29,14 @@ export default async function GraphPage({ params, searchParams }: GraphPageProps
     notFound();
   }
 
-  const [graph, articles] = await Promise.all([getRuntimeGraphDataset(), getRuntimeArticles()]);
-  const initialRegion = firstValue(rawSearchParams.region) ?? "all";
+  const { dataset, region, revision, structureVersion, totals } = getGraphScope(await getGraphSnapshot(), firstValue(rawSearchParams.region));
   const initialClass = resolveInitialClass(firstValue(rawSearchParams.class));
 
   return (
     <div className="graph-page graph-page--fullscreen">
-      <GraphExplorer locale={lang} dataset={graph} articles={articles} initialRegion={initialRegion} initialClass={initialClass} />
+      <GraphExplorer locale={lang} dataset={dataset} revision={revision} structureVersion={structureVersion}
+        totals={totals} activeRegion={region} initialClass={initialClass}
+        initialEntity={dataset.entities.find(node => node.id === firstValue(rawSearchParams.entity))?.id} />
     </div>
   );
 }

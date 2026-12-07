@@ -41,8 +41,12 @@ public class NewsController {
       @RequestParam(required = false) String guangxi,
       @RequestParam(required = false, defaultValue = "latest") String sort,
       @RequestParam(required = false, defaultValue = "1") int page,
-      @RequestParam(required = false, defaultValue = "24") int pageSize) {
-    return newsQueryService.page(query, category, source, region, guangxi, sort, page, pageSize);
+      @RequestParam(required = false, defaultValue = "24") int pageSize,
+      @RequestParam(required = false) String from,
+      @RequestParam(required = false) String to,
+      @RequestParam(required = false) String language,
+      @RequestParam(required = false) String keyword) {
+    return newsQueryService.page(query, category, source, region, guangxi, sort, page, pageSize, from, to, language, keyword);
   }
 
   @GetMapping("/{slugOrId}")

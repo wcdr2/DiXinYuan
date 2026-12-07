@@ -71,6 +71,7 @@ public class DatasetImportService {
   }
 
   @EventListener(ApplicationReadyEvent.class)
+  @org.springframework.core.annotation.Order(org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
   public void importOnStartup() {
     if (importOnStartup && sourceMapper.selectCount(null) == 0) {
       importFromDatasets();
@@ -130,7 +131,9 @@ public class DatasetImportService {
   private ImportStats importArticles(Path articlesPath, Long crawlRunId, Map<String, SourceEntity> sourcesByName) {
     ImportStats stats = new ImportStats();
     JsonNode articleArray = jsonSupport.readFile(articlesPath);
-    for (JsonNode article : articleArray) {
+    // The public catalog is newest first. Preserve SQL's id tie-break for equal publication times.
+    for (int index = articleArray.size() - 1; index >= 0; index--) {
+      JsonNode article = articleArray.get(index);
       stats.articleCount++;
       SourceEntity source = sourcesByName.get(text(article, "sourceName"));
       if (source == null) {
@@ -150,8 +153,10 @@ public class DatasetImportService {
         news.setSourceId(source.getId());
         news.setCanonicalUrl(canonicalUrl);
         news.setSlug(text(article, "slug"));
-        news.setFirstSeenAt(now);
-        news.setLastSeenAt(now);
+        LocalDateTime lastSeen = article.hasNonNull("lastSeenAt")
+            ? TimeSupport.parseToLocalDateTime(text(article, "lastSeenAt")) : now;
+        news.setFirstSeenAt(lastSeen);
+        news.setLastSeenAt(lastSeen);
         newsMapper.insert(news);
       } else {
         news.setLastSeenAt(now);
@@ -261,8 +266,13 @@ public class DatasetImportService {
       CrawlRunSourceEntity entity = new CrawlRunSourceEntity();
       entity.setCrawlRunId(crawlRunId);
       entity.setSourceId(source.getId());
-      entity.setStatus(text(log, "status"));
+      entity.setStatus(log.path("statusCode").asText(text(log, "status")));
       entity.setFetchedCount(log.path("fetchedCount").asInt(0));
+      entity.setCandidateCount(log.path("candidateCount").asInt(0));
+      entity.setAcceptedCount(log.path("acceptedCount").asInt(0));
+      entity.setRejectedCount(log.path("rejectedCount").asInt(0));
+      entity.setCoverageStatus(text(log, "coverageStatus"));
+      entity.setErrorMessage(text(log, "errorMessage"));
       entity.setPublishedCount(log.path("publishedCount").asInt(0));
       entity.setDuplicateCount(log.path("duplicateCount").asInt(0));
       entity.setNote(text(log, "note"));

@@ -416,6 +416,31 @@ export function getDictionary(locale: Locale) {
   return dictionaries[locale];
 }
 
+const sectionPaths = {
+  home: "/",
+  news: "/news",
+  wordCloud: "/word-cloud",
+  industryChain: "/industry-chain",
+  map: "/map",
+  topicOne: "/topic-one",
+  aiKnowledgeBase: "http://10.126.126.5:52101/platform/creatChat",
+  graph: "/knowledge-graph",
+  sources: "/sources",
+  about: "/about",
+} satisfies Record<keyof typeof dictionaries.zh.nav, string>;
+
+type SiteSection = keyof typeof sectionPaths;
+const allSections = Object.keys(sectionPaths) as SiteSection[];
+
+export function getSiteNavItems(locale: Locale, sections: readonly SiteSection[] = allSections) {
+  const labels = getDictionary(locale).nav;
+  return sections.map(section => {
+    const path = sectionPaths[section];
+    const external = !path.startsWith("/");
+    return { section, label: labels[section], href: external ? path : withLocale(locale, path), external };
+  });
+}
+
 export function withLocale(locale: Locale, path = "") {
   if (!path || path === "/") {
     return `/${locale}`;

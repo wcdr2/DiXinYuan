@@ -8,11 +8,8 @@ import org.junit.jupiter.api.Test;
 class TimeSupportTest {
   @Test
   void parsesOffsetDateTimeIntoLocalDateTime() {
-    LocalDateTime parsed = TimeSupport.parseToLocalDateTime("2026-04-15T12:04:00+00:00");
-
-    assertThat(parsed.getYear()).isEqualTo(2026);
-    assertThat(parsed.getMonthValue()).isEqualTo(4);
-    assertThat(parsed.getDayOfMonth()).isEqualTo(15);
+    LocalDateTime parsed = TimeSupport.parseToLocalDateTime("2026-04-15T23:04:25.123Z");
+    assertThat(parsed).isEqualTo(LocalDateTime.of(2026, 4, 16, 7, 4, 25, 123_000_000));
   }
 
   @Test

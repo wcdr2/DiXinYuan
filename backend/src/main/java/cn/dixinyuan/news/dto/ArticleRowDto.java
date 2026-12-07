@@ -3,11 +3,17 @@ package cn.dixinyuan.news.dto;
 import java.time.LocalDateTime;
 
 public class ArticleRowDto {
+  private LocalDateTime lastSeenAt;
+  public LocalDateTime getLastSeenAt() { return lastSeenAt; }
+  public void setLastSeenAt(LocalDateTime value) { lastSeenAt = value; }
   private String id;
   private String slug;
   private String title;
   private String summary;
   private String coverImage;
+  private String sourceId;
+  public String getSourceId() { return sourceId; }
+  public void setSourceId(String value) { sourceId = value; }
   private String sourceName;
   private String sourceUrl;
   private String originalUrl;

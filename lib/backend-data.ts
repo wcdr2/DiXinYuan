@@ -1,11 +1,14 @@
+import { getGraphSnapshot } from "@/lib/knowledge-graph-runtime";
+import { cache } from "react";
+import { getIndustryChainAnalysis } from "@/lib/industry-chain-runtime";
+import { buildWordCloud, cloudWindow, keywordIdentity } from "@/lib/news-insights";
+import { prepareChronicle } from "@/lib/word-chronicle";
 import "server-only";
 
 import {
   filterArticles,
   getArticleBySlug,
   getArticles,
-  getGraphDataset,
-  getIndustryChainDataset,
   getLogs,
   getMapDataset,
   getRelatedArticles,
@@ -23,7 +26,6 @@ import type {
   CrawlLog,
   GraphDataset,
   IndustryChainPreviewData,
-  IndustryChainDataset,
   MapDataset,
   Source,
   SummaryMetrics,
@@ -39,18 +41,20 @@ function hasBackendApi() {
   return !DISABLE_BACKEND_FETCH && API_BASE_URL.length > 0;
 }
 
-async function fetchFromBackend<T>(path: string, fallback: () => T): Promise<T> {
+async function fetchFromBackend<T>(path: string, fallback: () => T, fresh = false, onNotFound?: () => T): Promise<T> {
   if (!hasBackendApi()) {
     return fallback();
   }
 
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
-      next: { revalidate: BACKEND_REVALIDATE_SECONDS },
+      signal: AbortSignal.timeout(15000),
+      ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: BACKEND_REVALIDATE_SECONDS } }),
       headers: {
         Accept: "application/json",
       },
     });
+    if (response.status === 404 && onNotFound) return onNotFound();
     if (!response.ok) {
       return fallback();
     }
@@ -61,56 +65,41 @@ async function fetchFromBackend<T>(path: string, fallback: () => T): Promise<T> 
   }
 }
 
-function hasCompleteIndustryChainDashboard(dataset: IndustryChainDataset | null | undefined): dataset is IndustryChainDataset {
-  const dashboard = dataset?.dashboard;
-  if (!dashboard) {
-    return false;
-  }
-
-  return (
-    Array.isArray(dataset?.stages) &&
-    dataset.stages.length > 0 &&
-    Array.isArray(dataset.evidenceArticles) &&
-    Array.isArray(dashboard.trendSeries) &&
-    dashboard.trendSeries.length >= 2 &&
-    dashboard.trendSeries.some((point) => typeof point.predicted === "number") &&
-    Array.isArray(dashboard.regionDistribution) &&
-    dashboard.regionDistribution.length > 0 &&
-    Array.isArray(dashboard.phaseShares) &&
-    dashboard.phaseShares.length > 0 &&
-    Number.isFinite(dashboard.scaleAmount) &&
-    Number.isFinite(dashboard.forecastScaleAmount) &&
-    Number.isFinite(dashboard.healthIndex) &&
-    dashboard.coveredCities > 0
-  );
-}
-
 function appendParam(params: URLSearchParams, key: string, value: string | undefined) {
   if (value && value !== "all") {
     params.set(key, value);
   }
 }
 
-export async function getRuntimeArticles(filters?: ArticleFilters): Promise<Article[]> {
-  if (!filters) {
-    return fetchFromBackend<Article[]>("/api/v1/news", getArticles);
+// Read every server page; never silently truncate analysis input at 2,000 articles.
+const articleBatch = cache(async (filters?: ArticleFilters) => {
+  const archive = () => ({ articles: filters ? filterArticles(filters) : getArticles(), archived: true });
+  if (!hasBackendApi()) return archive();
+  try {
+    const readPage = async (page: number) => {
+      const params = new URLSearchParams({page: String(page), pageSize: "60"});
+      for (const key of ["query", "category", "source", "region", "guangxi", "sort", "from", "to", "language", "keyword"] as const)
+        appendParam(params, key, filters?.[key]);
+      const result = await fetchFromBackend<ArticlePage | null>("/api/v1/news/page?" + params, () => null);
+      if (!result) throw new Error("Incomplete backend article collection");
+      return result;
+    };
+    const first = await readPage(1);
+    const all = [...first.content];
+    for (let page = 2; page <= first.totalPages; page += 4) {
+      const pages = await Promise.all(Array.from({length: Math.min(4, first.totalPages - page + 1)}, (_, i) => readPage(page + i)));
+      all.push(...pages.flatMap((result) => result.content));
+    }
+    return { articles: [...new Map(all.map((article) => [article.id, article])).values()], archived: false };
+  } catch {
+    // A whole snapshot fallback avoids mixing current and archived pages.
+    return archive();
   }
+});
 
-  const params = new URLSearchParams();
-  appendParam(params, "query", filters.query);
-  appendParam(params, "category", filters.category);
-  appendParam(params, "source", filters.source);
-  appendParam(params, "region", filters.region);
-  appendParam(params, "guangxi", filters.guangxi);
-  appendParam(params, "sort", filters.sort);
-  const query = params.toString();
-  return fetchFromBackend<Article[]>(
-    `/api/v1/news${query ? `?${query}` : ""}`,
-    () => filterArticles(filters),
-  );
-}
+export const getRuntimeArticles = cache(async (filters?: ArticleFilters) => (await articleBatch(filters)).articles);
 
-export async function getRuntimeArticlePage(filters: ArticleFilters): Promise<ArticlePage> {
+export async function getRuntimeArticlePage(filters: ArticleFilters, fresh = false, onArchive?: () => void): Promise<ArticlePage> {
   const page = Math.max(1, filters.page ?? 1);
   const pageSize = Math.max(1, Math.min(filters.pageSize ?? 24, 60));
   const params = new URLSearchParams();
@@ -120,19 +109,26 @@ export async function getRuntimeArticlePage(filters: ArticleFilters): Promise<Ar
   appendParam(params, "region", filters.region);
   appendParam(params, "guangxi", filters.guangxi);
   appendParam(params, "sort", filters.sort);
+  for (const key of ["from", "to", "language", "keyword"] as const) appendParam(params, key, filters[key]);
   params.set("page", String(page));
   params.set("pageSize", String(pageSize));
 
   return fetchFromBackend<ArticlePage>(
     `/api/v1/news/page?${params.toString()}`,
-    () => paginateArticles(filterArticles(filters), page, pageSize),
+    () => {
+      onArchive?.();
+      return paginateArticles(filterArticles(filters), page, pageSize);
+    },
+    fresh,
   );
 }
 
-export async function getRuntimeArticleBySlug(slug: string): Promise<Article | undefined> {
+export async function getRuntimeArticleBySlug(slug: string, onArchive?: () => void): Promise<Article | undefined> {
   return fetchFromBackend<Article | undefined>(
     `/api/v1/news/${encodeURIComponent(slug)}`,
-    () => getArticleBySlug(slug),
+    () => { onArchive?.(); return getArticleBySlug(slug); },
+    true,
+    () => undefined,
   );
 }
 
@@ -140,34 +136,27 @@ export async function getRuntimeRelatedArticles(article: Article): Promise<Artic
   if (!hasBackendApi()) {
     return getRelatedArticles(article);
   }
-  const articles = await getRuntimeArticles();
-  return rankRelatedArticles(article, articles).slice(0, 3);
+  const topics = [...new Set(article.keywords.filter(Boolean).map(term => keywordIdentity(term).id))].slice(0, 3);
+  const pages = await Promise.all(topics.map(keyword => getRuntimeArticlePage({ keyword, pageSize: 12 })));
+  const pool = pages.flatMap(page => page.content);
+  return rankRelatedArticles(article, pool).slice(0, 3);
 }
 
 export async function getRuntimeSources(): Promise<Source[]> {
   return fetchFromBackend<Source[]>("/api/v1/sources", getSources);
 }
 
-export async function getRuntimeMapDataset(): Promise<MapDataset> {
-  return fetchFromBackend<MapDataset>("/api/v1/datasets/map", getMapDataset);
-}
-
-export async function getRuntimeIndustryChainDataset(): Promise<IndustryChainDataset> {
-  const localDataset = getIndustryChainDataset();
-  const runtimeDataset = await fetchFromBackend<IndustryChainDataset>(
-    "/api/v1/datasets/industry-chain",
-    getIndustryChainDataset,
-  );
-
-  return hasCompleteIndustryChainDashboard(runtimeDataset) ? runtimeDataset : localDataset;
+export async function getRuntimeMapDataset(onArchive?: () => void): Promise<MapDataset> {
+  return fetchFromBackend<MapDataset>("/api/v1/datasets/map", () => { onArchive?.(); return getMapDataset(); });
 }
 
 export async function getRuntimeIndustryChainPreviewData(): Promise<IndustryChainPreviewData> {
-  const dataset = await getRuntimeIndustryChainDataset();
+  const { dataset, status } = await getIndustryChainAnalysis();
   const dashboard = dataset.dashboard;
   const heatIndex = dashboard?.scaleAmount ?? dataset.phases.reduce((total, phase) => total + phase.heatScore, 0);
 
   return {
+    status,
     phases: dataset.phases.slice(0, 3).map((phase) => ({
       phase: phase.phase,
       labelZh: phase.labelZh,
@@ -176,39 +165,12 @@ export async function getRuntimeIndustryChainPreviewData(): Promise<IndustryChai
     })),
     heatIndex,
     forecastIndex: dashboard?.forecastScaleAmount ?? heatIndex,
-    confidence: dashboard?.healthIndex ?? dataset.summary.averageConfidence,
+    confidence: dataset.summary.averageConfidence,
   };
 }
 
 export async function getRuntimeGraphDataset(): Promise<GraphDataset> {
-  const localGraph = getGraphDataset();
-
-  if (!hasBackendApi()) {
-    return localGraph;
-  }
-
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/v1/datasets/knowledge-graph`, {
-      next: { revalidate: BACKEND_REVALIDATE_SECONDS },
-      headers: {
-        Accept: "application/json",
-      },
-    });
-
-    if (!response.ok) {
-      return localGraph;
-    }
-
-    const backendGraph = (await response.json()) as GraphDataset;
-    const hasExpandedRadialGraph =
-      backendGraph.entities.length >= 1000 &&
-      Boolean(backendGraph.views?.radial) &&
-      (backendGraph.regionScopes?.filter((scope) => scope.spatialScope === "city").length ?? 0) >= 14;
-
-    return hasExpandedRadialGraph ? backendGraph : localGraph;
-  } catch {
-    return localGraph;
-  }
+  return getGraphSnapshot();
 }
 
 export async function getRuntimeLogs(): Promise<CrawlLog[]> {
@@ -220,19 +182,30 @@ export async function getRuntimeSummaryMetrics(): Promise<SummaryMetrics> {
 }
 
 export async function getRuntimeGraphPreview() {
-  const summary = await getRuntimeSummaryMetrics();
-  const graph = getGraphDataset();
-
-  return {
-    entityCount: summary.totalEntities,
-    edgeCount: summary.totalEdges,
-    entities: graph.entities.slice(0, 6),
-  };
+  const graph = await getRuntimeGraphDataset();
+  return { entityCount: graph.entities.length, edgeCount: graph.edges.length, entities: graph.entities.slice(0, 6) };
 }
 
+const getCloudPeriod = cache(async (days: number) => {
+  const now = new Date();
+  const { previousFrom, to } = cloudWindow(days, now);
+  return { ...await articleBatch({ from: previousFrom, to }), now };
+});
+
+export const getRuntimeChronicle = cache(async (days: number) => {
+  const { articles, now, archived } = await getCloudPeriod(days);
+  return { ...prepareChronicle(articles, days, now), archived };
+});
+
+export const getRuntimeWordCloud = cache(async (days = 30) => {
+  const { articles, now } = await getCloudPeriod(days);
+  return buildWordCloud(articles, days, now);
+});
 export async function getRuntimeWordCloudItems(category?: ArticleCategory | "all"): Promise<WordCloudItem[]> {
-  const items = await fetchFromBackend<WordCloudItem[]>("/api/v1/datasets/word-cloud", () =>
-    getWordCloudItems(category),
-  );
-  return items.filter((item) => item.category === (category ?? "all"));
+  const cloud = await getRuntimeWordCloud(30);
+  return cloud.groups.find((group) => group.category === (category ?? "all"))?.items ?? [];
+}
+
+export async function getRuntimeCollectionStatus(): Promise<{status: string; startedAt?: string; finishedAt?: string}> {
+  return fetchFromBackend("/api/v1/collection-status", () => ({status: "unknown"}));
 }

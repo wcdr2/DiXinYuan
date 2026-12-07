@@ -28,6 +28,10 @@ public class NewsCleaningService {
       "百色", "贺州", "河池", "来宾", "崇左");
 
   private final JsonSupport jsonSupport;
+  private EntityWhitelistService entityWhitelist;
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public void setEntityWhitelist(EntityWhitelistService value) { this.entityWhitelist = value; }
 
   public NewsCleaningService(JsonSupport jsonSupport) {
     this.jsonSupport = jsonSupport;
@@ -46,9 +50,20 @@ public class NewsCleaningService {
     List<String> keywords = keywords(source, title, summary, bodyText, raw.keywords());
     List<String> regionTags = regionTags(title + " " + summary + " " + bodyText + " " + String.join(" ", keywords));
     boolean guangxi = regionTags.stream().anyMatch(GUANGXI_TERMS::contains);
-    String category = classify(title + " " + summary + " " + bodyText + " " + String.join(" ", keywords));
+    String category = classifyArticle(title, summary + " " + bodyText);
     String slug = slugify(title, source.getSourceCode(), originalUrl);
-    String contentHash = contentHash(title, summary, bodyText, originalUrl, publishedAt, category, keywords, regionTags);
+    String evidenceText = title + " " + summary + " " + bodyText;
+    List<String> entityIds = entityWhitelist == null ? List.of() : entityWhitelist.matchEntityIds(evidenceText);
+    java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+    if (raw.rawPayload() != null) payload.putAll(raw.rawPayload());
+    payload.put("classificationRule", "title-intent-v2");
+    payload.put("regionEvidence", regionTags.stream().filter(tag -> !tag.equals("未确定")).map(tag -> {
+      int index = evidenceText.indexOf(tag);
+      return java.util.Map.of("tag", tag, "excerpt", index < 0 ? "English place-name match" : evidenceText.substring(Math.max(0,index-30), Math.min(evidenceText.length(),index+tag.length()+60)));
+    }).toList());
+    payload.put("entityEvidence", entityIds.stream().map(id -> java.util.Map.of("id", id,
+        "terms", entityWhitelist.termsForEntityId(id).stream().filter(term -> evidenceText.toLowerCase(Locale.ROOT).contains(term.toLowerCase(Locale.ROOT))).toList())).toList());
+    String contentHash = HashSupport.sha256(contentHash(title, summary, bodyText, originalUrl, publishedAt, category, keywords, regionTags) + jsonSupport.stringify(entityIds));
     return new CleanedNewsArticle(
         HashSupport.sha256(source.getSourceCode() + "::" + originalUrl).substring(0, 16),
         slug,
@@ -64,25 +79,24 @@ public class NewsCleaningService {
         keywords,
         regionTags,
         guangxi,
-        List.of(),
+        entityIds,
         contentHash,
         bodyText,
-        raw.rawPayload());
+        payload);
   }
 
-  private static String cleanTitle(String value, String sourceName) {
+  static String cleanTitle(String value, String sourceName) {
     String title = cleanText(value);
-    if (!sourceName.isBlank()) {
-      title = title.replaceAll("\\s*[-|_].*" + java.util.regex.Pattern.quote(sourceName) + ".*$", "");
+    if (sourceName != null && !sourceName.isBlank()) {
+      title = title.replaceFirst("\\s*[-|_—]\\s*" + java.util.regex.Pattern.quote(sourceName) + "(?:官网|官方网站)?\\s*$", "");
     }
-    title = title.replaceAll("\\s*[-|_].*$", "").trim();
     return hasTemplateArtifact(title) ? "" : title;
   }
 
   private static String cleanSummary(String value) {
     String summary = cleanText(value);
     if (summary.length() > 260) {
-      summary = summary.substring(0, 260);
+      summary = NewsBodyTextSupport.completeExcerpt(summary, 260);
     }
     return hasTemplateArtifact(summary) ? "" : summary;
   }
@@ -165,9 +179,20 @@ public class NewsCleaningService {
     }
   }
 
-  private static List<String> regionTags(String text) {
-    List<String> tags = GUANGXI_TERMS.stream().filter(text::contains).distinct().limit(3).toList();
-    return tags.isEmpty() ? List.of("全国") : tags;
+  static List<String> regionTags(String text) {
+    List<String> english = List.of("guangxi", "nanning", "liuzhou", "guilin", "wuzhou", "beihai", "fangchenggang", "qinzhou", "guigang", "yulin", "baise", "hezhou", "hechi", "laibin", "chongzuo");
+    List<String> tags = java.util.stream.IntStream.range(0, GUANGXI_TERMS.size()).filter(i -> text.contains(GUANGXI_TERMS.get(i))
+        || java.util.regex.Pattern.compile("(?i)(?<![a-z])" + english.get(i) + "(?![a-z])").matcher(text).find()).mapToObj(GUANGXI_TERMS::get).toList();
+    if (!tags.isEmpty()) return tags;
+    if (text.contains("全国")) return List.of("全国");
+    return List.of("未确定");
+  }
+
+  static String classifyArticle(String title, String body) {
+    String lower = title.toLowerCase(Locale.ROOT);
+    if (lower.matches(".*(印发|发布|出台|施行|实施|征求意见).*(意见|通知|办法|条例|规划|行动|标准|规范).*")) return "policy";
+    if (lower.matches(".*(关于.*(通知|办法|意见)|征求意见稿|政策解读|regulation|policy announcement).*")) return "policy";
+    return classify(title + " " + title + " " + body);
   }
 
   private static String classify(String text) {

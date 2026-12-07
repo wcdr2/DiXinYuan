@@ -1,0 +1,157 @@
+@font-face {
+  font-family: Source Register Serif;
+  src: url("/imagery/source-register/gx-title.woff") format("woff");
+  font-display: swap;
+  font-weight: 200 900;
+}
+.site-frame:has(.source-register) > :is(.site-header,.site-footer) { display:none }
+.site-frame:has(.source-register) > main { padding:0 }
+.source-register {
+  container-type:inline-size;
+  --mint:#a3edcb; --paper:#fbfbf7; --line:#667c72; --muted:#b6c9c1;
+  --serif:"Noto Serif SC","Songti SC",SimSun,serif;
+  background:#081315; color:var(--paper); color-scheme:dark;
+  font:14px/1.4 "Segoe UI","Microsoft YaHei",sans-serif;
+}
+.source-register :is(h1,h2,h3,p,dl,dd) { margin:0 }
+.source-register button { border:0; padding:0; font:inherit; color:inherit; background:none; cursor:pointer }
+.source-register :is(a,button):hover { color:var(--mint) }
+.source-register :is(button,a,input,select):focus-visible { outline:2px solid var(--mint); outline-offset:3px }
+.source-register button:disabled { opacity:.38; cursor:default }
+.reg-icon { width:1.25em; height:1.25em; vertical-align:middle; flex:none }
+.reg-stage {
+  /* Keep the three reference compositions proportional while text remains live type. */
+  width:1024px;
+  zoom:calc(tan(atan2(100cqw, 1024px)));
+  margin:auto;
+}
+.reg-header,.reg-footer { display:flex; align-items:center; justify-content:space-between; padding:0 34px; background:linear-gradient(110deg,#101b1c,#090f11 75%); }
+.reg-header { height:41.56px; gap:15px; border-bottom:1px solid #40504f; }
+.reg-brand { display:inline-flex; align-items:center; gap:13px; flex:none; white-space:nowrap }
+.reg-brand strong { font:700 24px/1 Arial,sans-serif; letter-spacing:-.55px }
+.reg-brand span { border-left:1px solid #819087; padding-left:12px; font-size:11px }
+.reg-header nav { height:100%; display:flex; align-items:stretch; justify-content:space-between; flex:1; margin:0 12px 0 14px; gap:9px; white-space:nowrap }
+.reg-header nav a { font-size:12px; display:flex; align-items:center; border-bottom:2px solid transparent; padding-top:2px }
+.reg-header nav [aria-current] { color:var(--mint); font-weight:700; border-color:#95e8be }
+.reg-utility { display:flex; gap:16px; align-items:center; font-size:12px; white-space:nowrap }
+.reg-hero { position:relative; height:470.44px; background:#081315; isolation:isolate }
+.reg-art { position:absolute; inset:0 0 auto; height:389.63px; background:url("/imagery/source-register/native-hero.webp") center/100% 100% no-repeat; pointer-events:none; z-index:-1; }
+.reg-art > :is(span,strong,div) { position:absolute; white-space:nowrap; transform-origin:left center }
+.glass-origin,.glass-run,.glass-output { font:500 15.7px/21px "Microsoft YaHei",sans-serif }
+.glass-origin { left:556.5px;top:24px }.glass-run { left:735px;top:49px }.glass-output { left:889px;top:73.5px }
+.glass-org { left:501.8px;top:129px;font:730 22px/27px var(--serif);transform:skewY(3.3deg) }
+.glass-domain { left:503px;top:190.5px;font:550 15px/20px "Segoe UI",sans-serif;transform:skewY(2deg) }
+.glass-record { left:711px;top:131px;font-size:15.6px;transform:skewY(-5deg) }
+.glass-fields { left:713px;top:164.5px;display:grid;gap:6.4px;font:500 10.6px/15px "Microsoft YaHei",sans-serif }
+.glass-fields span { transform-origin:left;transform:skewY(-3.5deg) }
+.reg-kicker { font:600 10px/1.3 "Segoe UI",Arial,sans-serif;letter-spacing:1.65px;color:#edf5f0 }
+.reg-hero-copy { position:relative;width:390px;height:390px }
+.reg-hero-copy > * { position:absolute;left:43.5px }
+.reg-hero-copy .reg-kicker { top:33px;font-size:11px;letter-spacing:3.1px }
+.reg-chapter { top:57px;height:18px;line-height:18px;border-left:3px solid #a7eccc;padding-left:10px;font-weight:600;font-size:16px;letter-spacing:1px }
+.reg-hero h1,.reg-stage .reg-directory h2,.reg-stage .reg-evidence h2 {
+  font-family:"Source Register Serif",var(--serif);font-synthesis:none;color:#fbfbf7;white-space:nowrap;
+}
+.reg-hero h1 { left:41px;top:84.8px;font-size:48.8px;line-height:54.8px;font-weight:650;letter-spacing:0 }
+.reg-hero h1 span { letter-spacing:3.55px }
+.reg-hero-copy h2 { top:205px;font:500 18px/25px "Microsoft YaHei",sans-serif;letter-spacing:2.3px }
+.reg-hero-copy p { top:238.5px;font-size:14px;line-height:21px;white-space:nowrap;color:#f4f5ee }
+.reg-hero-controls { top:298.7px;display:grid;gap:10.8px;max-width:100% }
+.reg-hero-actions { display:flex;gap:15px }
+.reg-hero-actions a,.source-register .mint { display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;border-radius:6px;font-weight:650 }
+.reg-hero-actions a { width:153.6px;height:38px;border:1px solid #d9e5dc;background:#06121045;font-size:15px }
+.source-register .mint,.reg-filters button[aria-pressed="true"] {
+  background:radial-gradient(ellipse at 30% 4%,#c2f8df73,transparent 53%),linear-gradient(120deg,#87e0b3,#98e6bb 50%,#72d9a8);
+  border:1px solid #a2e9c8;color:#09251a;box-shadow:inset 0 0 5px #c9ffe04a
+}
+.source-register .mint:hover { background:#b9f4d4;color:#052417 }
+.reg-hero-actions .reg-icon { width:14px;height:14px }
+.reg-hero-links { padding-inline-start:3.5px;display:flex;gap:13px;align-items:center;font-size:13px }
+.reg-stats { position:absolute;left:28.86px;right:27.13px;top:389.63px;height:67.55px;display:grid;grid-template-columns:1fr 1fr;align-items:center;border:1px solid #485a57;border-radius:7px;background:linear-gradient(110deg,#0d1819,#111c1b 45%,#0c1515) }
+.reg-metric-group { display:grid;align-items:center;grid-template-columns:145px 113px 98px 98px;height:47px }
+.reg-metric-group + .reg-metric-group { border-left:1px solid #a2afaa;grid-template-columns:155px 127px 91px 94px }
+.reg-metric-title { display:flex;align-items:center;gap:8px;justify-self:center;white-space:nowrap }
+.source-register .reg-metric-title { font-size:15px;font-weight:600 }
+.reg-metric-title .reg-icon { width:22px;height:22px;color:#c7f4de }
+.reg-metric { display:grid;justify-items:center;position:relative }
+.reg-metric b { font:650 21px/24px "Segoe UI",sans-serif }.reg-metric small { font-size:11px;line-height:14px }
+.reg-main-metric b { font-size:35px;line-height:35px;color:#99edc4 }
+.reg-metric:not(.reg-main-metric)::before { content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);height:35px;width:1px;background:#7a8984 }
+.reg-directory,.reg-evidence { position:relative;background:#071519 radial-gradient(ellipse at 45% 55%,#14272780,transparent 78%) }
+.reg-directory::before,.reg-directory::after,.reg-work::before,.reg-log::before { content:"";position:absolute;left:36px;right:36px;height:1px;background:linear-gradient(90deg,#899f9444,#bbc9c170,#758d8340) }
+.reg-directory { height:491.64px;background-image:linear-gradient(#09171850,#09171845),url("/imagery/source-register/native-fog.webp");background-size:100% 100% }
+.reg-directory::before { top:4px }.reg-directory::after { top:448.3px }
+.reg-directory .reg-section-head { position:absolute;left:41px;right:41px;top:14px; }
+.reg-directory h2 { font-size:30.4px;line-height:35px;font-weight:700 }
+.reg-directory .reg-section-head p { font-size:14px;line-height:20px;color:#e1e8e1 }
+.reg-search { position:absolute;right:0;top:22px;width:277px;height:30px;border:1px solid #d5e0da;border-radius:6px;background:#14232180;display:flex;gap:10px;align-items:center;padding:0 10px }
+.reg-search input { min-width:0;width:100%;background:transparent;border:0;color:#f2f5ed;font-size:12.7px;outline:0 }
+.reg-search:focus-within { outline:2px solid var(--mint) }
+.reg-filters { display:flex;justify-content:space-between;align-items:center;position:absolute;left:39.5px;right:38.5px;top:92.1px;height:29px;padding:0 2px;border:1px solid #344742;border-radius:6px;background:#17272690 }
+.reg-filters > div { display:flex;align-items:center;gap:4px }
+.reg-filters button { border-radius:5px;font-size:13px;height:26px;min-width:65px;padding:0 10px }
+.reg-filters > div:first-child button:not(:first-child) { min-width:79px }
+.reg-filters .reg-region-filter { border-left:1px solid #a4b5ac;padding-left:16px;gap:4px }
+.reg-filters .reg-region-filter button { min-width:50px;padding:0 6px }
+.reg-cards { position:absolute;left:39px;right:39px;top:132.4px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:123px;gap:8.5px 16px }
+.reg-card { position:relative;border-radius:7px;background:#102124 url("/imagery/source-register/native-skin.webp") center/100% 100% no-repeat }
+.reg-card:hover { box-shadow:inset 0 0 0 1px #a7dbbf }
+.reg-card-meta,.reg-domain { display:flex;align-items:center;position:absolute;left:27px }
+.reg-card-meta { top:7.8px;height:25px;gap:12px;font-size:11.8px }
+.reg-card-meta .reg-icon { width:23px;height:23px;color:#dcf8e9 }
+.reg-card-meta b { background:#94e8b9;color:#051c12;border-radius:5px;padding:1px 8px;font:700 10px/13px Arial,sans-serif }
+.reg-card h3,.reg-card p { position:absolute;left:27px;right:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
+.reg-card h3 { top:34px;font:750 16.2px/22px var(--serif) }
+.reg-card h3 button { max-width:100%;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left }
+.reg-card p { top:56.5px;font-size:12.1px;line-height:16px;color:#eef1e9 }
+.reg-domain { top:77px;gap:8px;font:500 12.8px/17px "Segoe UI",sans-serif;max-width:89%;overflow:hidden }
+.reg-domain .reg-icon { width:14px;color:#c9f0d9 }
+.reg-card-actions { position:absolute;left:14px;right:14px;bottom:2px;height:25px;border-top:1px solid #64766d8c;display:grid;grid-template-columns:1fr 1fr;align-items:center;text-align:center;font-size:12px }
+.reg-card-actions > :last-child { border-left:1px solid #93a49b9e;line-height:13px }
+.reg-card-actions .reg-icon { color:var(--mint);width:12px }
+.reg-directory-foot { position:absolute;top:397.2px;left:39px;right:30px;height:35px;display:flex;gap:14px;align-items:center }
+.reg-directory-foot .mint { height:35px;min-width:143px;padding:0 15px;font-size:13px }
+.reg-directory-foot > span { font-size:12px;color:var(--muted) }
+.reg-pages { display:flex;align-items:center;gap:3px;margin-left:auto;font-size:13px }
+.reg-pages button { min-width:22px;padding:4px }
+.reg-pages > button { font-size:20px }.reg-pages small { padding:0 3px }
+.reg-pages [aria-current] { color:var(--mint);font-weight:650 }
+.reg-empty { grid-column:1/-1;text-align:center;border:1px dashed var(--line);padding:40px }
+.reg-empty button { color:var(--mint);text-decoration:underline }
+.reg-evidence { height:454.95px }
+.reg-work::before { top:5px }
+.reg-work > .reg-kicker { position:absolute;left:46px;top:15.5px }
+.reg-work > h2 { position:absolute;left:43px;top:28px;font-size:27.3px;line-height:35px;letter-spacing:2.13px;font-weight:700 }
+.reg-steps { position:absolute;left:47.6px;right:34px;top:72.6px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:31px }
+.reg-steps button { display:grid;grid-template-columns:39px 1fr;gap:13px;text-align:left;position:relative }
+.reg-step-icon { width:39px;height:39px;display:grid;place-items:center;border-radius:50%;border:1px solid #a7d8c6;background:radial-gradient(circle at 55% 35%,#294d4380,#0a1f1e);color:#d2f5e0 }
+.reg-step-icon .reg-icon { width:19px;height:19px }.reg-steps [aria-pressed=true] .reg-step-icon { box-shadow:0 0 0 3px #91dab326 }
+.reg-step-label { padding-top:3.4px }.reg-step-label > * { display:block }
+.reg-step-label b { font-size:14px;line-height:17px }.reg-step-label strong { font:700 15px/20px var(--serif);margin:2px 0 3px }
+.reg-step-label small { font-size:11.5px;line-height:15px;color:#e4eae4 }
+.reg-steps button:not(:last-child)::after { content:"";position:absolute;top:18px;left:96px;right:-16px;height:1px;background:#95debc }
+.reg-steps button:not(:last-child)::before { content:"";position:absolute;top:16px;right:-16px;border:2.5px solid transparent;border-right:0;border-left:4px solid #98e6c1 }
+.reg-note,.reg-log-note { display:flex;align-items:center;gap:10px;padding:0 13px;font-size:12px;background:#94c6b00f }
+.reg-note { position:absolute;top:154.7px;left:39px;right:37px;height:28.3px;border:1px solid #748b80;border-radius:6px }
+.reg-note .reg-icon,.reg-log-note .reg-icon { width:17px;color:var(--mint) }
+.reg-log { position:absolute;top:198.7px;inset-inline:0 }
+.reg-log::before { top:0 }.reg-log .reg-kicker { margin:7px 45px 0 }
+.reg-log h2 { margin-left:44px;font-size:28.6px;line-height:34px;font-weight:725 }
+.reg-log-actions { position:absolute;right:41px;top:30px;display:flex;align-items:center;gap:16px;font-size:13px }
+.reg-log-actions button:first-child { border-right:1px solid #81948c;padding-right:16px }
+.reg-log-actions button:last-child { color:var(--mint);font-weight:650 }
+.reg-log-box { position:absolute;top:60.6px;left:39px;right:38px;border:1px solid #637a70;border-radius:7px;overflow:hidden;background:#10202275 }
+.reg-log-cap,.reg-log-note { padding:0 14px;background:#23373280 }
+.reg-log-cap { min-height:24.6px;display:flex;align-items:center;justify-content:space-between;font-size:12px }
+.reg-log-cap span { color:#c3d4ca;font-size:10px }
+.reg-log-box table { width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;line-height:17px }
+.reg-log-box th,.reg-log-box td { text-align:center;padding:0 3px;border-top:1px solid #50665eaa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+.reg-log-box th { height:25.7px;font-size:12px;font-weight:550 }.reg-log-box td { height:27.9px }
+.reg-log-box th:first-child,.reg-log-box td:first-child { width:27%;text-align:left;padding-left:26px }
+.reg-log-box th:last-child { width:16% }.reg-log-box td button { max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+.reg-status { display:inline-block;padding:1px 9px;background:#9ca7a640;border-radius:4px;font-size:11px }
+.reg-status[data-code=failed] { background:#69473e88;color:#f4c9b9 }
+.reg-log-note { min-height:29.7px;border-top:1px solid #546860a8 }
+.reg-footer { height:76.16px;align-items:flex-start;padding-top:14px;border-top:1px solid #70877b9c }
+.reg-footer .reg-brand span { border:0 }.reg-footer > span,.reg-footer > div:last-child { font-size:11px;margin-top:5px }
+.reg-footer > span { border-left:1px solid #c1d5c9;padding-left:22px }.reg-footer a { margin:0 5px }

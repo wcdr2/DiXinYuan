@@ -43,6 +43,21 @@ public class EntityWhitelistService {
     return entities().stream().map(WhitelistEntity::id).toList();
   }
 
+  public List<String> matchEntityIds(String text) {
+    String body = NewsCleaningService.cleanText(text).toLowerCase(Locale.ROOT);
+    return entities().stream().filter(entity -> {
+      List<String> terms = new ArrayList<>(entity.aliases());
+      terms.add(entity.name());
+      return terms.stream().map(String::trim).filter(term -> term.length() >= 3).anyMatch(term -> {
+        String value = term.toLowerCase(Locale.ROOT);
+        if (value.matches("[a-z0-9 .&-]+")) {
+          return java.util.regex.Pattern.compile("(?<![a-z0-9])" + java.util.regex.Pattern.quote(value) + "(?![a-z0-9])").matcher(body).find();
+        }
+        return body.contains(value);
+      });
+    }).map(WhitelistEntity::id).distinct().toList();
+  }
+
   public boolean hasEntityId(String entityId) {
     String cleanId = NewsCleaningService.cleanText(entityId);
     if (cleanId.isBlank()) {

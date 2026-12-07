@@ -11,7 +11,9 @@ export function IndustryChainPreview({ locale, data }: IndustryChainPreviewProps
   return (
     <div className="industry-preview industry-preview--screen">
       <div className="industry-preview__screen-head">
-        <span>{locale === "zh" ? "全景图谱" : "Panorama"}</span>
+        <span>{data.status === "archive" ? (locale === "zh" ? "离线快照" : "Offline archive")
+          : data.status === "stale" ? (locale === "zh" ? "上次计算结果" : "Last result")
+          : (locale === "zh" ? "全景图谱" : "Panorama")}</span>
         <strong>{locale === "zh" ? "产业链新闻挖掘趋势" : "News-mined industry trend"}</strong>
       </div>
       <div className="industry-preview__screen-chain">
