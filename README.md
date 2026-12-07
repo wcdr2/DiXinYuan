@@ -2,65 +2,70 @@
 
 围绕广西十四个设区市，浏览地球信息产业的新闻、主题变化、产业链和知识图谱。前端使用 Next.js 15、React 19 和 TypeScript，采集与查询服务使用 Java 21、Spring Boot 3 和 MySQL 8。
 
-## 下载后运行
+## 本地运行：先启动后端抓取，再启动前端浏览
 
-准备 **Node.js 22 LTS 和 npm**。在 GitHub 选择 **Code → Download ZIP** 后解压，在含有 `package.json` 的目录打开终端。使用 Git 的读者也可以执行：
+需要 **MySQL 8、JDK 21、Maven 3.8+、Node.js 22 LTS 和 npm**。启动后，Java 后端负责抓取和写入 MySQL，Next.js 前端通过后端 API 读取新闻。以下命令在 PowerShell、macOS 或 Linux 终端均可执行，复制配置文件的命令按系统选择。
+
+### 1. 下载项目，配置一次数据库
+
+在 GitHub 选择 **Code → Download ZIP** 并解压，打开包含 `package.json`、`.env.example` 和 `backend` 的项目根目录。也可以通过 Git 下载：
 
 ```sh
 git clone https://github.com/wcdr2/DiXinYuan.git
 cd DiXinYuan
 ```
 
-在项目根目录执行：
+启动本机 MySQL 服务，在 MySQL 客户端中用有建库权限的账号执行：
+
+```sql
+CREATE DATABASE gx_geo_news CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+在项目根目录复制配置文件。Windows PowerShell 执行 `Copy-Item .env.example .env.local`，macOS/Linux 执行 `cp .env.example .env.local`。编辑 `.env.local`：
+
+| 配置项 | 如何填写 |
+| --- | --- |
+| `SPRING_DATASOURCE_USERNAME`、`SPRING_DATASOURCE_PASSWORD` | 填写自己 MySQL 的账号和密码。该账号需要能在新库中建表、建索引和读写数据 |
+| `SPRING_DATASOURCE_URL` | 示例连接本机 3306 端口的 `gx_geo_news`。使用其他端口或库名时修改这里 |
+| `CRAWL_TRIGGER_TOKEN` | 设置自己的随机令牌，供手动采集等内部接口使用 |
+| `JAVA_API_BASE_URL` | 默认 `http://localhost:8080`，用于前端访问 Java 后端 |
+| `APP_IMPORT_ON_STARTUP=true` | 来源表为空时导入随仓库发布的数据。以后使用同一个库，自动跳过初始化 |
+| `APP_AUTO_CRAWL_ON_STARTUP=true` | 每次启动后端自动发起一轮后台抓取 |
+| `APP_CRAWL_FIRST_START` | 本版设为 `2026-12-07T00:00:00`，从发布快照当日开始补抓。需要回溯更早的历史时，可在首次启动前调整 |
+
+### 2. 终端一：启动 Java 后端
+
+从项目根目录执行，并保持终端运行：
+
+```sh
+cd backend
+mvn spring-boot:run
+```
+
+首次启动会依次建表、导入发布数据，然后启动采集。随本版导入的基线有 **1,057 篇公开新闻、220 个启用来源**。后端开始接收 HTTP 请求时，首次导入可能还在进行。打开[后端健康检查](http://localhost:8080/api/v1/health)，再打开[采集状态](http://localhost:8080/api/v1/collection-status)。本轮出现 `running` 表示抓取已开始，随后可以一边浏览网站，一边抓取。
+
+如果 Windows 的中文目录导致 Maven 启动时报 `ClassNotFoundException`，可在同一 `backend` 目录执行 `mvn -DskipTests package`，然后执行 `java -jar target/gx-geo-news-backend-0.1.0.jar`，两种启动方式读取同一份配置。
+
+### 3. 终端二：启动前端，打开网站
+
+**新开一个终端，回到项目根目录**，执行：
 
 ```sh
 npm ci
 npm run dev
 ```
 
-打开 [中文首页](http://localhost:3000/zh) 或 [英文首页](http://localhost:3000/en)。首次运行只需要上述两条 npm 命令。页面素材、字体和八个公开展示数据文件均随仓库提供。此模式无需配置数据库、复制环境文件或等待新闻采集。Windows PowerShell 如果拦截 `npm.ps1`，用 `npm.cmd` 执行相同命令。
+首次安装或依赖锁文件更新时运行 `npm ci`；平时启动前端直接运行 `npm run dev`。Windows PowerShell 若拦截 `npm.ps1`，可以用 `npm.cmd ci` 和 `npm.cmd run dev`。
 
-**核对版本数据。** 2026 年 12 月 7 日发布快照有 **1,057 篇公开新闻**，其中 **204 篇广西相关**。来源目录有 **220 个启用来源**，其中 **63 家**在此版本有公开新闻。知识图谱有 **1,163 个实体、1,162 条关系**。在[项目介绍](http://localhost:3000/zh/about)查看覆盖统计，在[站内问答](http://localhost:3000/zh/assistant)输入“当前网站有多少篇新闻？”可以核对新闻总数。快照模式的回答会标注归档。后续发布请以对应提交的[快照汇总](datasets/generated/summary.json)为准。
+打开[中文首页](http://localhost:3000/zh)或[英文首页](http://localhost:3000/en)。两个终端都保持运行。
 
-快照固定发布时的公开记录。首页近期栏目、词云及地图的时间筛选仍按访问当天计算，过了窗口的报道可以在新闻资料库或地图的“全部”中查看。需要继续增加新闻，请按下节启动后端。
+### 4. 确认抓取结果和页面使用的数据
 
-## 使用 MySQL 运行并继续采集
+- 在[来源说明](http://localhost:3000/zh/sources)打开“查看更新日志”，查看本轮已处理的来源、候选、重复和入库版本数。已有报道更新也会产生新版本，新闻总篇数只在出现新的公开报道时增加。
+- 打开[项目介绍的统计接口](http://localhost:3000/api/project-overview)，`coverage.status` 为 `live` 表示前端已连到后端。`coverage.data.articles` 应与[后端新闻分页](http://localhost:8080/api/v1/news/page?page=1&pageSize=1)中的 `totalElements` 对应。若显示 `archive`，检查后端是否运行、前端的 `JAVA_API_BASE_URL` 是否正确，修改配置后重启前端。
+- 在[新闻资料库](http://localhost:3000/zh/news)刷新页面查看已入库的报道。本库下次启动后，采集会从最近一次成功或部分成功的抓取窗口结束时间向前回退十分钟继续；保持后端运行期间，启动开关只触发这一轮。
 
-额外准备 **MySQL 8、JDK 21 和 Maven 3.8+**。前后端使用两个终端。以下步骤可从刚下载的项目开始。
-
-1. 在 MySQL 中创建专用空库，准备一个对该库有建表、索引和读写权限的账号。Spring Boot 启动时自动执行 Flyway 迁移。
-
-   ```sql
-   CREATE DATABASE gx_geo_news CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   ```
-
-2. 在项目根目录复制 `.env.example` 为 `.env.local`。PowerShell 用 `Copy-Item .env.example .env.local`，macOS/Linux 用 `cp .env.example .env.local`。填写数据库地址、用户名、密码和自选的内部采集令牌。以下是首次还原展示数据所需的配置：
-
-   ```dotenv
-   JAVA_API_BASE_URL=http://localhost:8080
-   SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/gx_geo_news?useUnicode=true&characterEncoding=utf8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
-   SPRING_DATASOURCE_USERNAME=你的数据库账号
-   SPRING_DATASOURCE_PASSWORD=你的数据库密码
-   CRAWL_TRIGGER_TOKEN=自行设置的随机令牌
-   APP_IMPORT_ON_STARTUP=true
-   APP_AUTO_CRAWL_ON_STARTUP=false
-   ```
-
-3. **终端一**从根目录进入 `backend`，构建并运行。保持终端打开。
-
-   ```sh
-   cd backend
-   mvn -DskipTests package
-   java -jar target/gx-geo-news-backend-0.1.0.jar
-   ```
-
-   开发时也可从同一目录执行 `mvn spring-boot:run`。若 Windows 中含中文的下载路径触发 Maven 插件的 `ClassNotFoundException`，使用上面的 JAR 命令。后端读取根目录的 `.env.local` 和 `../datasets`。首次启动且来源表为空时，导入随版本发布的新闻、快照和最近一轮来源日志。已有来源的数据库保留现有数据。
-
-4. 打开[后端健康检查](http://localhost:8080/api/v1/health)，再查看[新闻总数](http://localhost:8080/api/v1/news/page?page=1&pageSize=1)。等首次导入完成，`totalElements` 应等于上面的发布快照数。**终端二**在项目根目录执行 `npm ci`、`npm run dev`。如果前端已经启动，修改环境文件后重启一次。在项目介绍中确认数据来源已切换到在线服务。
-
-5. 要开始采集，将 `.env.local` 中 `APP_IMPORT_ON_STARTUP` 改为 `false`、`APP_AUTO_CRAWL_ON_STARTUP` 改为 `true`，重启后端。每次以该配置启动后端，会异步发起一轮抓取。公开快照不含历史增量游标，首次抓取的起点由 `APP_CRAWL_FIRST_START` 控制。希望从本版发布日继续可设为 `2026-12-07T00:00:00`。以后按本库上一次成功或部分成功的采集窗口结束时间，默认回退十分钟续抓。可在[来源说明](http://localhost:3000/zh/sources)查看各来源结果，或查看[采集状态接口](http://localhost:8080/api/v1/collection-status)。
-
-数据库接入后的统计反映这台机器实际抓取和审核通过的内容。GitHub 分发公开展示数据；原始采集正文、候选队列、全部历史版本和私有凭据留在各部署环境。需要迁移既有采集历史时，按[数据库备份与恢复说明](docs/DATABASE.md)迁移自己的数据库。
+公开展示数据随 GitHub 分发。需要一并迁移历史采集窗口、原始正文和审计记录时，见[数据库备份与恢复](docs/DATABASE.md)。
 
 ## 页面入口
 
@@ -81,7 +86,7 @@ npm run dev
 
 ## 构建、检查与发布
 
-在根目录执行。生产构建读取当前检出的数据，普通安装、启动和构建均不会重新抓取或改写新闻。
+在根目录执行。生产构建读取当前检出的数据，前端安装和构建使用仓库快照；启动 Java 后端时，后端根据采集配置更新 MySQL。
 
 | 命令 | 用途 |
 | --- | --- |
